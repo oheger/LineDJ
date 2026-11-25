@@ -1013,9 +1013,10 @@ lazy val mp3PlaybackContextFactory = (project in file("mp3PbCtxFactory"))
 
 /**
   * Project for the radio player. This project implements a UI for an
-  * internet radio player.
+  * internet radio player. It is a client of the radio platform, which
+  * handles the communication with the player server and the actual playback.
   */
-lazy val radioPlayer = (project in file("radioPlayer"))
+lazy val radioPlayer = (project in file("apps/radioPlayer"))
   .enablePlugins(SbtOsgi)
   .settings(defaultSettings)
   .settings(OSGi.osgiSettings)
@@ -1024,7 +1025,7 @@ lazy val radioPlayer = (project in file("radioPlayer"))
     libraryDependencies ++= jguiraffeDependencies,
     libraryDependencies ++= osgiDependencies,
     OsgiKeys.privatePackage := Seq(
-      "de.oliver_heger.linedj.radio.*"
+      "de.oliver_heger.linedj.apps.radio.*"
     ),
     OsgiKeys.importPackage := Seq(
       "de.oliver_heger.linedj.platform.bus",
@@ -1033,7 +1034,8 @@ lazy val radioPlayer = (project in file("radioPlayer"))
     ),
     OsgiKeys.additionalHeaders :=
       Map("Service-Component" -> "OSGI-INF/*.xml")
-  ).dependsOn(platform % "compile->compile;test->test", audioPlatform, radioPlayerEngine, radioPlayerEngineConfig)
+  ).dependsOn(shared % "compile->compile;test->test", platform % "compile->compile;test->test",
+    playerServerModel, radioPlatform)
 
 /**
   * Project for the remote media interface. This project establishes a
