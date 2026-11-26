@@ -1508,5 +1508,4 @@ lazy val radioOsgiImage = (project in file("images/radio"))
     libraryDependencies ++= remotingDependencies,
     libraryDependencies ++= osgiLogDependencies,
     dependencyOverrides ++= asmOverrides
-  ).dependsOn(radioPlayer, appShutdownOneForAll, mediaIfcDisabled, mp3PlaybackContextFactory, log4jApiFragment,
-  log4jConfFragment)
+  ).dependsOn(radioPlayer, radioPlatform, appShutdownOneForAll, mediaIfcDisabled, log4jApiFragment, log4jConfFragment)
