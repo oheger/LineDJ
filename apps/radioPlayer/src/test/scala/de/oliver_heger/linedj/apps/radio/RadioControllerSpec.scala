@@ -42,14 +42,16 @@ object RadioControllerSpec:
     * @param optReplacementID   the ID of a replacement source
     * @param playbackEnabled    the playback state
     * @param optTitle           the current title
+    * @param optError           the connection error code
     * @return the radio player state
     */
   private def state(srcs: List[RadioModel.RadioSource],
                     optCurrentSourceID: Option[String] = None,
                     optReplacementID: Option[String] = None,
                     playbackEnabled: Boolean = false,
-                    optTitle: Option[String] = None): RadioPlayerState =
-    RadioPlayerState(srcs, optCurrentSourceID, optReplacementID, playbackEnabled, optTitle)
+                    optTitle: Option[String] = None,
+                    optError: Option[String] = None): RadioPlayerState =
+    RadioPlayerState(srcs, optCurrentSourceID, optReplacementID, playbackEnabled, optTitle, optError)
 
   /**
     * Creates a radio source with the given index.
@@ -179,6 +181,13 @@ class RadioControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar:
       optTitle = None))
 
     verify(helper.metadataText).setText("")
+
+  it should "display a connection error reported by the platform" in :
+    val helper = new ControllerTestHelper
+
+    helper.publishState(state(Nil, optError = Some("404")))
+
+    verify(helper.statusLineController).connectionFailed("404")
 
   /**
     * A test helper class managing a test instance and its dependencies.

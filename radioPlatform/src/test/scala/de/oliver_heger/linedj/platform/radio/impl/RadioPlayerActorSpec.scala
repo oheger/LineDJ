@@ -73,14 +73,16 @@ object RadioPlayerActorSpec:
     * @param optReplacementID   the expected replacement source ID
     * @param playbackEnabled    the expected playback flag
     * @param optTitle           the expected title
+    * @param optError           the expected error code
     * @return the expected state
     */
   private def expectedState(radioSources: List[RadioModel.RadioSource] = List.empty,
                             optCurrentSourceID: Option[String] = None,
                             optReplacementID: Option[String] = None,
                             playbackEnabled: Boolean = false,
-                            optTitle: Option[String] = None): RadioPlayerState =
-    RadioPlayerState(radioSources, optCurrentSourceID, optReplacementID, playbackEnabled, optTitle)
+                            optTitle: Option[String] = None,
+                            optError: Option[String] = None): RadioPlayerState =
+    RadioPlayerState(radioSources, optCurrentSourceID, optReplacementID, playbackEnabled, optTitle, optError)
 end RadioPlayerActorSpec
 
 /**
@@ -221,6 +223,22 @@ class RadioPlayerActorSpec extends ScalaTestWithActorTestKit, AnyFlatSpecLike, M
 
     helper.sendRadioMessage(RadioModel.RadioMessage(RadioModel.MessageTypeTitleInfo, ""))
     helper.expectState() should be(expectedState())
+
+  it should "store the error code of a connection error message" in :
+    val helper = new ActorTestHelper
+
+    helper.sendRadioMessage(RadioModel.RadioMessage(RadioMessageActor.MessageTypeError, "404"))
+
+    helper.expectState() should be(expectedState(optError = Some("404")))
+
+  it should "clear a connection error on the next valid message" in :
+    val helper = new ActorTestHelper
+    helper.sendRadioMessage(RadioModel.RadioMessage(RadioMessageActor.MessageTypeError, "404"))
+    helper.expectState()
+
+    helper.sendRadioMessage(RadioModel.RadioMessage(RadioModel.MessageTypeTitleInfo, TestTitle))
+
+    helper.expectState() should be(expectedState(optTitle = Some(TestTitle)))
 
   it should "ignore unknown radio message types" in :
     val helper = new ActorTestHelper

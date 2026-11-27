@@ -32,12 +32,14 @@ import de.oliver_heger.linedj.player.server.model.RadioModel
   * @param optReplacementID   the ID of a replacement source if available
   * @param playbackEnabled    flag whether playback is active
   * @param optTitle           title information if available
+  * @param optError           error code if the connection to the server failed
   */
 case class RadioPlayerState(radioSources: List[RadioModel.RadioSource],
                             optCurrentSourceID: Option[String],
                             optReplacementID: Option[String],
                             playbackEnabled: Boolean,
-                            optTitle: Option[String]):
+                            optTitle: Option[String],
+                            optError: Option[String] = None):
   /** A map allowing fast access to radio sources by their ID. */
   private lazy val sourcesMap = radioSources.map(src => src.id -> src).toMap
 

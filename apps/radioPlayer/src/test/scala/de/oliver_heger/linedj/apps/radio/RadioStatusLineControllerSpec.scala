@@ -144,6 +144,16 @@ class RadioStatusLineControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar:
 
     helper.verifyStatusText()
 
+  it should "display a connection error with its error code" in :
+    val msg = new Message(null, "txt_status_connection_error", "404")
+    val helper = new StatusLineControllerTestHelper
+    helper.expectMessageResource(msg)
+
+    helper.controller.connectionFailed("404")
+
+    helper.verifyStatusText()
+    verify(helper.errorIndicator).setVisible(true)
+
   /**
     * A test helper class managing a test instance and its dependencies.
     */

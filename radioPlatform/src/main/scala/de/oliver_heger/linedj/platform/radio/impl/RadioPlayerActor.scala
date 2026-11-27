@@ -192,25 +192,29 @@ object RadioPlayerActor:
   private def updateRadioState(message: RadioModel.RadioMessage,
                                state: RadioPlayerState): RadioPlayerState =
     message.messageType match
+      case RadioMessageActor.MessageTypeError =>
+        state.copy(optError = Some(message.payload))
+
       case RadioModel.MessageTypeSourceSelected =>
-        state.copy(optCurrentSourceID = Some(message.payload))
+        state.copy(optCurrentSourceID = Some(message.payload), optError = None)
 
       case RadioModel.MessageTypeSourceChanged =>
         val optSourceID =
           if state.optReplacementID.contains(message.payload) then state.optCurrentSourceID
           else Some(message.payload)
-        state.copy(optCurrentSourceID = optSourceID, playbackEnabled = true)
+        state.copy(optCurrentSourceID = optSourceID, playbackEnabled = true, optError = None)
 
       case RadioModel.MessageTypeReplacementStart =>
-        state.copy(optReplacementID = Some(message.payload), playbackEnabled = true)
+        state.copy(optReplacementID = Some(message.payload), playbackEnabled = true, optError = None)
 
       case RadioModel.MessageTypeReplacementEnd =>
-        state.copy(optCurrentSourceID = Some(message.payload), optReplacementID = None, playbackEnabled = true)
+        state.copy(optCurrentSourceID = Some(message.payload), optReplacementID = None,
+          playbackEnabled = true, optError = None)
 
       case RadioModel.MessageTypePlaybackStopped =>
-        state.copy(playbackEnabled = false)
+        state.copy(playbackEnabled = false, optError = None)
 
       case RadioModel.MessageTypeTitleInfo =>
-        state.copy(optTitle = Option(message.payload).filter(_.nonEmpty))
+        state.copy(optTitle = Option(message.payload).filter(_.nonEmpty), optError = None)
 
       case _ => state

@@ -31,6 +31,9 @@ object RadioStatusLineController:
 
   /** Resource key for the initialization error message. */
   private val ResKeyStatusPlayerInitError = "txt_status_error"
+
+  /** Resource key for a connection error message with an error code. */
+  private val ResKeyStatusConnectionError = "txt_status_connection_error"
 end RadioStatusLineController
 
 /**
@@ -136,6 +139,18 @@ class RadioStatusLineController(applicationContext: ApplicationContext,
     */
   def playerInitializationFailed(): Unit =
     statusText.setText(applicationContext.getResourceText(ResKeyStatusPlayerInitError))
+
+  /**
+    * Notifies this object that the connection to the radio player server
+    * failed. The status line displays the given error code.
+    *
+    * @param errorCode the code describing the connection error
+    */
+  def connectionFailed(errorCode: String): Unit =
+    errorState = true
+    updateErrorIndicator()
+    statusText.setText(applicationContext.getResourceText(
+      new Message(null, ResKeyStatusConnectionError, errorCode)))
 
   /**
     * Sets the source that is currently played and updates the status line

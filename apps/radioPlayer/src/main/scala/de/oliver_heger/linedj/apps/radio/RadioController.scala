@@ -124,6 +124,7 @@ class RadioController(actionStore: ActionStore,
 
       metadataText.setText(state.optTitle.getOrElse(""))
       updatePlaybackActions(state.playbackEnabled)
+      state.optError.foreach(statusLineController.connectionFailed)
     finally sourcesUpdating = false
 
   /**

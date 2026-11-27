@@ -20,7 +20,7 @@ import de.oliver_heger.linedj.player.server.model.RadioModel
 import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.actor.testkit.typed.scaladsl.ActorTestKit
 import org.apache.pekko.http.scaladsl.Http
-import org.apache.pekko.http.scaladsl.model.Uri
+import org.apache.pekko.http.scaladsl.model.{StatusCodes, Uri}
 import org.apache.pekko.http.scaladsl.model.ws.{Message, TextMessage}
 import org.apache.pekko.http.scaladsl.server.Directives.*
 import org.apache.pekko.http.scaladsl.server.Route
@@ -93,11 +93,21 @@ class PekkoConnectionFactorySpec(testSystem: ActorSystem) extends TestKit(testSy
     helper.awaitConnectionClosed()
     helper.stop()
 
+  it should "report an unexpected response status from the server" in :
+    val helper = new ServerTestHelper(respondWithNotFound = true)
+    val probe = typedTestKit.createTestProbe[RadioModel.RadioMessage]()
+    val connection = RadioMessageActor.defaultConnectionFactory.connect(helper.uri, msg => probe.ref ! msg)
+
+    probe.expectMessage(RadioModel.RadioMessage(RadioMessageActor.MessageTypeError,
+      StatusCodes.NotFound.intValue.toString))
+    connection.close()
+    helper.stop()
+
   /**
     * A helper class that starts a test server with a WebSocket endpoint and
     * allows sending messages to a connected client.
     */
-  private class ServerTestHelper:
+  private class ServerTestHelper(respondWithNotFound: Boolean = false):
     /** A promise for the queue used to send messages to the client. */
     private val queuePromise = Promise[SourceQueueWithComplete[Message]]()
 
@@ -107,7 +117,8 @@ class PekkoConnectionFactorySpec(testSystem: ActorSystem) extends TestKit(testSy
     /** The route served by the test server. */
     private val route: Route =
       path("api" / "radio" / "events"):
-        handleWebSocketMessages(createWebSocketFlow())
+        if respondWithNotFound then complete(StatusCodes.NotFound)
+        else handleWebSocketMessages(createWebSocketFlow())
 
     /** The binding of the test server. */
     private val binding: Http.ServerBinding =

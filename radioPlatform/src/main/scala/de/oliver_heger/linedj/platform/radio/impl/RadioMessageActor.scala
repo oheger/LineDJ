@@ -23,8 +23,9 @@ import org.apache.pekko.actor.typed.scaladsl.adapter.*
 import org.apache.pekko.actor.typed.scaladsl.{ActorContext, Behaviors}
 import org.apache.pekko.actor.typed.{ActorRef, Behavior}
 import org.apache.pekko.http.scaladsl.Http
-import org.apache.pekko.http.scaladsl.model.Uri
-import org.apache.pekko.http.scaladsl.model.ws.{Message, TextMessage, WebSocketRequest}
+import org.apache.pekko.http.scaladsl.model.{StatusCodes, Uri}
+import org.apache.pekko.http.scaladsl.model.ws.{Message, TextMessage, ValidUpgrade, WebSocketRequest,
+  WebSocketUpgradeResponse}
 import org.apache.pekko.stream.scaladsl.{Flow, Keep, Sink, Source}
 import spray.json.*
 
@@ -47,6 +48,12 @@ import scala.util.{Failure, Success}
 object RadioMessageActor extends RadioModel.RadioJsonSupport:
   /** The logger. */
   private val log = LogManager.getLogger(getClass)
+
+  /** Message type for connection errors reported by this actor. */
+  private[impl] final val MessageTypeError = "Error"
+
+  /** Error code used if a connection failure has no HTTP status code. */
+  private[impl] final val ErrorCodeConnectionFailure = "-1"
 
   /**
     * The base trait for commands processed by the [[RadioMessageActor]].
@@ -97,6 +104,7 @@ object RadioMessageActor extends RadioModel.RadioJsonSupport:
     * The default [[ConnectionFactory]] implementation based on Pekko HTTP.
     */
   final val defaultConnectionFactory: ConnectionFactory = new PekkoConnectionFactory
+
 
   /**
     * A factory trait for creating new instances of the [[RadioMessageActor]].
@@ -181,12 +189,26 @@ object RadioMessageActor extends RadioModel.RadioJsonSupport:
     uri.withScheme(wsScheme).withPath(Uri.Path(PlayerService.EventsPath))
 
   /**
+    * Checks whether a response to the WebSocket upgrade request indicates a
+    * successfully established connection. A successful future returned by the
+    * HTTP client is not sufficient here; the response must also have the
+    * status code expected for a protocol upgrade.
+    *
+    * @param response the response to the WebSocket upgrade request
+    * @return a flag whether the WebSocket connection was established
+    */
+  private[impl] def isSuccessfulUpgrade(response: WebSocketUpgradeResponse): Boolean =
+    response match
+      case ValidUpgrade(upgradeResponse, _) => upgradeResponse.status == StatusCodes.SwitchingProtocols
+      case _ => false
+
+  /**
     * The default [[ConnectionFactory]] implementation that uses Pekko HTTP to
     * establish a WebSocket connection.
     */
   private class PekkoConnectionFactory extends ConnectionFactory:
     override def connect(uri: Uri, onMessage: RadioModel.RadioMessage => Unit)
-                        (using system: classic.ActorSystem): Connection =
+                         (using system: classic.ActorSystem): Connection =
       given ExecutionContext = system.dispatcher
       val sink = Sink.foreach[Message]:
         case text: TextMessage =>
@@ -200,8 +222,16 @@ object RadioMessageActor extends RadioModel.RadioJsonSupport:
       val flow = Flow.fromSinkAndSourceMat(sink, source)(Keep.right)
       val (response, stopPromise) = Http().singleWebSocketRequest(WebSocketRequest(uri), flow)
       response.onComplete:
-        case Success(_) => log.info("Web socket connection to radio player server established: {}", uri)
-        case Failure(exception) => log.error(s"Could not establish web socket connection to '$uri'.", exception)
+        case Success(upgradeResponse) if isSuccessfulUpgrade(upgradeResponse) =>
+          log.info("Web socket connection to radio player server established: {}", uri)
+        case Success(upgradeResponse) =>
+          val errorCode = upgradeResponse.response.status.intValue.toString
+          log.error("Could not establish web socket connection to '{}'; server responded with status {}.",
+            uri, upgradeResponse.response.status)
+          onMessage(RadioModel.RadioMessage(MessageTypeError, errorCode))
+        case Failure(exception) =>
+          log.error(s"Could not establish web socket connection to '$uri'.", exception)
+          onMessage(RadioModel.RadioMessage(MessageTypeError, ErrorCodeConnectionFailure))
       () => stopPromise.trySuccess(None)
 
   /**

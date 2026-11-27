@@ -20,7 +20,8 @@ import de.oliver_heger.linedj.player.server.model.RadioModel
 import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.actor.testkit.typed.scaladsl.{ActorTestKit, TestProbe}
 import org.apache.pekko.actor.typed.ActorRef
-import org.apache.pekko.http.scaladsl.model.Uri
+import org.apache.pekko.http.scaladsl.model.{HttpResponse, StatusCodes, Uri}
+import org.apache.pekko.http.scaladsl.model.ws.ValidUpgrade
 import org.apache.pekko.testkit.TestKit
 import org.mockito.Mockito.*
 import org.scalatest.BeforeAndAfterAll
@@ -73,6 +74,16 @@ class RadioMessageActorSpec(testSystem: ActorSystem) extends TestKit(testSystem)
   it should "replace the path if the URI does not use HTTP or HTTPS" in :
     RadioMessageActor.webSocketUri("ws://radio.example.com/old") should be(
       Uri("ws://radio.example.com/api/radio/events"))
+
+  "isSuccessfulUpgrade" should "accept a valid protocol upgrade response" in :
+    val response = ValidUpgrade(HttpResponse(StatusCodes.SwitchingProtocols), None)
+
+    RadioMessageActor.isSuccessfulUpgrade(response) shouldBe true
+
+  it should "reject a response with status code 404" in :
+    val response = ValidUpgrade(HttpResponse(StatusCodes.NotFound), None)
+
+    RadioMessageActor.isSuccessfulUpgrade(response) shouldBe false
 
   "RadioMessageActor" should "connect to the WebSocket endpoint of the server" in :
     val helper = new ActorTestHelper(ServerUri)
