@@ -80,15 +80,16 @@ class RadioControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar:
     verify(helper.comboSources).addItem(1, srcs(1).name, srcs(1))
     verify(helper.statusLineController).updateState(state(srcs))
 
-  it should "switch to the first source if the state has no current source" in :
+  it should "not select a source if the state has no current source" in :
     val srcs = List(source(1), source(2))
     val helper = new ControllerTestHelper
 
     helper.publishState(state(srcs))
 
-    verify(helper.comboSources).setData(srcs.head)
+    srcs.foreach: source =>
+      verify(helper.comboSources, never()).setData(source)
     verify(helper.statusLineController).updateState(state(srcs))
-    helper.expectCommand(RadioPlayerCommands.SelectRadioSource(srcs.head.id))
+    helper.messageBus.expectNoMessage()
 
   it should "select the current source reported by the platform" in :
     val srcs = List(source(1), source(2))

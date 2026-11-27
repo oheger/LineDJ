@@ -109,13 +109,7 @@ class RadioController(actionStore: ActionStore,
     sourcesUpdating = true
     try
       updateSourceCombo(sources)
-      state.optCurrentSource match
-        case Some(source) =>
-          selectSource(source)
-        case None =>
-          sources.headOption.foreach: source =>
-            selectSource(source)
-            messageBus.publish(RadioPlayerCommands.SelectRadioSource(source.id))
+      state.optCurrentSource.foreach(selectSource)
 
       metadataText.setText(state.optTitle.getOrElse(""))
       updatePlaybackActions(state.playbackEnabled)
