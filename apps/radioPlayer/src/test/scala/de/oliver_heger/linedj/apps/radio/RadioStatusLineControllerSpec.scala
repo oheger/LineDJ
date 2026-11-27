@@ -16,6 +16,7 @@
 
 package de.oliver_heger.linedj.apps.radio
 
+import de.oliver_heger.linedj.platform.radio.RadioPlayerState
 import de.oliver_heger.linedj.player.server.model.RadioModel
 import net.sf.jguiraffe.gui.app.ApplicationContext
 import net.sf.jguiraffe.gui.builder.components.WidgetHandler
@@ -42,6 +43,29 @@ object RadioStatusLineControllerSpec:
 
   /** The name of the replacement source. */
   private val ReplacementSourceName = "Replacement source"
+
+  /** The current test source. */
+  private val CurrentSource = RadioModel.RadioSource(CurrentSourceID, CurrentSourceName, 1)
+
+  /** The test replacement source. */
+  private val ReplacementSource = RadioModel.RadioSource(ReplacementSourceID, ReplacementSourceName, 2)
+
+  /**
+    * Creates a radio player state for testing.
+    *
+    * @param optCurrentSourceID the ID of the current source
+    * @param optReplacementID   the ID of a replacement source
+    * @param playbackEnabled    the playback state
+    * @param optError           the connection error code
+    * @param sources            the available sources
+    * @return the test state
+    */
+  private def state(optCurrentSourceID: Option[String] = Some(CurrentSourceID),
+                    optReplacementID: Option[String] = None,
+                    playbackEnabled: Boolean = true,
+                    optError: Option[String] = None,
+                    sources: List[RadioModel.RadioSource] = List(CurrentSource, ReplacementSource)): RadioPlayerState =
+    RadioPlayerState(sources, optCurrentSourceID, optReplacementID, playbackEnabled, None, optError)
 end RadioStatusLineControllerSpec
 
 /**
@@ -55,8 +79,7 @@ class RadioStatusLineControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar:
     val helper = new StatusLineControllerTestHelper
     helper.expectResource("txt_status_playback")
 
-    helper.controller.updateCurrentSource(Some(CurrentSourceID))
-    helper.controller.sourceChanged(CurrentSourceID)
+    helper.controller.updateState(state())
 
     helper.verifyStatusText()
 
@@ -65,9 +88,7 @@ class RadioStatusLineControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar:
     val helper = new StatusLineControllerTestHelper
     helper.expectMessageResource(msg)
 
-    helper.controller.setSources(List(RadioModel.RadioSource(ReplacementSourceID, ReplacementSourceName, 1)))
-    helper.controller.updateCurrentSource(Some(CurrentSourceID))
-    helper.controller.replacementStart(ReplacementSourceID)
+    helper.controller.updateState(state(optReplacementID = Some(ReplacementSourceID)))
 
     helper.verifyStatusText()
 
@@ -76,18 +97,18 @@ class RadioStatusLineControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar:
     val helper = new StatusLineControllerTestHelper
     helper.expectMessageResource(msg)
 
-    helper.controller.updateCurrentSource(Some(CurrentSourceID))
-    helper.controller.replacementStart(ReplacementSourceID)
+    helper.controller.updateState(state(
+      optReplacementID = Some(ReplacementSourceID),
+      sources = List(CurrentSource)))
 
     helper.verifyStatusText()
 
-  it should "display the normal status text after the replacement ends" in :
+  it should "display the normal status text when no replacement is active" in :
     val helper = new StatusLineControllerTestHelper
     helper.expectResource("txt_status_playback")
 
-    helper.controller.updateCurrentSource(Some(CurrentSourceID))
-    helper.controller.replacementStart(ReplacementSourceID)
-    helper.controller.replacementEnd(CurrentSourceID)
+    helper.controller.updateState(state(optReplacementID = Some(ReplacementSourceID)))
+    helper.controller.updateState(state())
 
     helper.verifyStatusText()
 
@@ -95,52 +116,7 @@ class RadioStatusLineControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar:
     val helper = new StatusLineControllerTestHelper
     helper.expectResource("txt_status_playback")
 
-    helper.controller.updateCurrentSource(Some(CurrentSourceID))
-    helper.controller.playbackStopped(CurrentSourceID)
-
-    helper.verifyStatusText()
-
-  it should "show the error indicator when a playback error is reported" in :
-    val helper = new StatusLineControllerTestHelper
-
-    helper.controller.playbackError()
-
-    verify(helper.errorIndicator).setVisible(true)
-
-  it should "hide the error indicator when the current source is played again" in :
-    val helper = new StatusLineControllerTestHelper
-    when(helper.errorIndicator.isVisible).thenReturn(true)
-
-    helper.controller.updateCurrentSource(Some(CurrentSourceID))
-    helper.controller.playbackError()
-    helper.controller.sourceChanged(CurrentSourceID)
-
-    verify(helper.errorIndicator).setVisible(false)
-
-  it should "not hide the error indicator when another source is played" in :
-    val helper = new StatusLineControllerTestHelper
-    when(helper.errorIndicator.isVisible).thenReturn(true)
-
-    helper.controller.updateCurrentSource(Some(CurrentSourceID))
-    helper.controller.playbackError()
-    helper.controller.replacementStart(ReplacementSourceID)
-
-    verify(helper.errorIndicator, never()).setVisible(false)
-
-  it should "not update the error indicator if the visibility is unchanged" in :
-    val helper = new StatusLineControllerTestHelper
-    when(helper.errorIndicator.isVisible).thenReturn(false)
-
-    helper.controller.updateCurrentSource(Some(CurrentSourceID))
-    helper.controller.sourceChanged(CurrentSourceID)
-
-    verify(helper.errorIndicator, never()).setVisible(anyBoolean())
-
-  it should "display an initialization error message" in :
-    val helper = new StatusLineControllerTestHelper
-    helper.expectResource("txt_status_error")
-
-    helper.controller.playerInitializationFailed()
+    helper.controller.updateState(state(playbackEnabled = false))
 
     helper.verifyStatusText()
 
@@ -149,10 +125,27 @@ class RadioStatusLineControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar:
     val helper = new StatusLineControllerTestHelper
     helper.expectMessageResource(msg)
 
-    helper.controller.connectionFailed("404")
+    helper.controller.updateState(state(optError = Some("404")))
 
     helper.verifyStatusText()
     verify(helper.errorIndicator).setVisible(true)
+
+  it should "hide the error indicator when a subsequent state has no error" in :
+    val helper = new StatusLineControllerTestHelper
+    when(helper.errorIndicator.isVisible).thenReturn(true)
+
+    helper.controller.updateState(state(optError = Some("404")))
+    helper.controller.updateState(state())
+
+    verify(helper.errorIndicator).setVisible(false)
+
+  it should "not update the error indicator if the visibility is unchanged" in :
+    val helper = new StatusLineControllerTestHelper
+    when(helper.errorIndicator.isVisible).thenReturn(false)
+
+    helper.controller.updateState(state())
+
+    verify(helper.errorIndicator, never()).setVisible(anyBoolean())
 
   /**
     * A test helper class managing a test instance and its dependencies.

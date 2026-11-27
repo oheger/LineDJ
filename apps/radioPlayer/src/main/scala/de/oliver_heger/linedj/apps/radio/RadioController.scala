@@ -79,7 +79,6 @@ class RadioController(actionStore: ActionStore,
       val source = comboSources.getData.asInstanceOf[RadioModel.RadioSource]
       if source != null then
         metadataText.setText("")
-        statusLineController.updateCurrentSource(Some(source.id))
         messageBus.publish(RadioPlayerCommands.SelectRadioSource(source.id))
 
   /**
@@ -106,7 +105,7 @@ class RadioController(actionStore: ActionStore,
     */
   private def applyState(state: RadioPlayerState): Unit =
     sources = state.radioSources
-    statusLineController.setSources(sources)
+    statusLineController.updateState(state)
     sourcesUpdating = true
     try
       updateSourceCombo(sources)
@@ -118,13 +117,8 @@ class RadioController(actionStore: ActionStore,
             selectSource(source)
             messageBus.publish(RadioPlayerCommands.SelectRadioSource(source.id))
 
-      state.optReplacementID.foreach(statusLineController.replacementStart)
-      if state.optReplacementID.isEmpty then
-        state.optCurrentSourceID.foreach(statusLineController.sourceChanged)
-
       metadataText.setText(state.optTitle.getOrElse(""))
       updatePlaybackActions(state.playbackEnabled)
-      state.optError.foreach(statusLineController.connectionFailed)
     finally sourcesUpdating = false
 
   /**
@@ -149,13 +143,12 @@ class RadioController(actionStore: ActionStore,
     removeComboEntry(comboSources.getListModel.size() - 1)
 
   /**
-    * Selects the given source in the combo box and updates the status line.
+    * Selects the given source in the combo box.
     *
     * @param source the source to select
     */
   private def selectSource(source: RadioModel.RadioSource): Unit =
     comboSources.setData(source)
-    statusLineController.updateCurrentSource(Some(source.id))
 
   /**
     * Enables the playback actions based on the current state.

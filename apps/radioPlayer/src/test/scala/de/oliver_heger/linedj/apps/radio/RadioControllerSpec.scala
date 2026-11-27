@@ -78,7 +78,7 @@ class RadioControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar:
 
     verify(helper.comboSources).addItem(0, srcs.head.name, srcs.head)
     verify(helper.comboSources).addItem(1, srcs(1).name, srcs(1))
-    verify(helper.statusLineController).setSources(srcs)
+    verify(helper.statusLineController).updateState(state(srcs))
 
   it should "switch to the first source if the state has no current source" in :
     val srcs = List(source(1), source(2))
@@ -87,7 +87,7 @@ class RadioControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar:
     helper.publishState(state(srcs))
 
     verify(helper.comboSources).setData(srcs.head)
-    verify(helper.statusLineController).updateCurrentSource(Some(srcs.head.id))
+    verify(helper.statusLineController).updateState(state(srcs))
     helper.expectCommand(RadioPlayerCommands.SelectRadioSource(srcs.head.id))
 
   it should "select the current source reported by the platform" in :
@@ -97,8 +97,7 @@ class RadioControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar:
     helper.publishState(state(srcs, optCurrentSourceID = Some(srcs(1).id)))
 
     verify(helper.comboSources).setData(srcs(1))
-    verify(helper.statusLineController).updateCurrentSource(Some(srcs(1).id))
-    verify(helper.statusLineController).sourceChanged(srcs(1).id)
+    verify(helper.statusLineController).updateState(state(srcs, optCurrentSourceID = Some(srcs(1).id)))
     helper.messageBus.expectNoMessage()
 
   it should "enable the start action and disable the stop action if there are sources" in :
@@ -128,12 +127,13 @@ class RadioControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar:
     helper.publishState(state(srcs, optCurrentSourceID = Some(srcs.head.id)))
     helper.messageBus.clearMessages()
     clearInvocations(helper.metadataText)
+    clearInvocations(helper.statusLineController)
     when(helper.comboSources.getData).thenReturn(srcs(1))
 
     helper.controller.elementChanged(mock[FormChangeEvent])
 
     helper.expectCommand(RadioPlayerCommands.SelectRadioSource(srcs(1).id))
-    verify(helper.statusLineController).updateCurrentSource(Some(srcs(1).id))
+    verifyNoInteractions(helper.statusLineController)
     verify(helper.metadataText).setText("")
 
   it should "ignore a selection change if there is no selected source" in :
@@ -157,14 +157,15 @@ class RadioControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar:
   it should "apply replacement and title information from a state" in :
     val srcs = List(source(1), source(2))
     val helper = new ControllerTestHelper
-
-    helper.publishState(state(srcs,
+    val updatedState = state(srcs,
       optCurrentSourceID = Some(srcs.head.id),
       optReplacementID = Some(srcs(1).id),
       playbackEnabled = true,
-      optTitle = Some("Some title")))
+      optTitle = Some("Some title"))
 
-    verify(helper.statusLineController).replacementStart(srcs(1).id)
+    helper.publishState(updatedState)
+
+    verify(helper.statusLineController).updateState(updatedState)
     verify(helper.metadataText).setText("Some title")
     helper.verifyActionsEnabled(ActionStopPlayback)
 
@@ -184,10 +185,11 @@ class RadioControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar:
 
   it should "display a connection error reported by the platform" in :
     val helper = new ControllerTestHelper
+    val errorState = state(Nil, optError = Some("404"))
 
-    helper.publishState(state(Nil, optError = Some("404")))
+    helper.publishState(errorState)
 
-    verify(helper.statusLineController).connectionFailed("404")
+    verify(helper.statusLineController).updateState(errorState)
 
   /**
     * A test helper class managing a test instance and its dependencies.
