@@ -51,10 +51,13 @@ object RadioPlayerActorSpec:
   /** The radio sources returned by the player service in tests. */
   private val TestSources = RadioModel.RadioSources(
     List(
-      RadioModel.RadioSource("source1", "Source 1", 1),
-      RadioModel.RadioSource("source2", "Source 2", 2)
+      RadioModel.RadioSource("source1", "Source C", 1),
+      RadioModel.RadioSource("source2", "Beta", 2),
+      RadioModel.RadioSource("source3", "Alpha", 2)
     )
   )
+
+  private val SortedSources = List(TestSources.sources(2), TestSources.sources(1), TestSources.sources.head)
 
   /** The ID of the first test source. */
   private val SourceID1 = TestSources.sources.head.id
@@ -111,23 +114,23 @@ class RadioPlayerActorSpec extends ScalaTestWithActorTestKit, AnyFlatSpecLike, M
     helper.sendCommand(RadioPlayerCommands.SelectRadioSource(sourceID))
       .verifyPlayerService(_.switchToSource(sourceID))
 
-  it should "publish an updated state when the radio sources have been loaded" in :
+  it should "publish an updated state with sorted radio sources when the radio sources have been loaded" in :
     val helper = new ActorTestHelper
 
     helper.setRadioSources(TestSources)
 
     val state = helper.messageBus.expectMessageType[RadioPlayerState]
-    state.radioSources should contain theSameElementsInOrderAs TestSources.sources
+    state.radioSources should contain theSameElementsInOrderAs SortedSources
 
   it should "keep the radio sources in states published for message updates" in :
     val helper = new ActorTestHelper
 
     helper.setRadioSources(TestSources)
-    helper.expectState() should be(expectedState(radioSources = TestSources.sources))
+    helper.expectState() should be(expectedState(radioSources = SortedSources))
 
     helper.sendRadioMessage(RadioModel.RadioMessage(RadioModel.MessageTypeSourceSelected, SourceID1))
 
-    val expected = expectedState(radioSources = TestSources.sources, optCurrentSourceID = Some(SourceID1))
+    val expected = expectedState(radioSources = SortedSources, optCurrentSourceID = Some(SourceID1))
     helper.expectState() should be(expected)
 
   it should "not publish a state update if loading the radio sources fails" in :

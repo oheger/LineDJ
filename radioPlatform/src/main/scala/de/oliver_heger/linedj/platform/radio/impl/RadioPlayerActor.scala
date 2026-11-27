@@ -55,7 +55,7 @@ object RadioPlayerActor:
     *
     * @param sources the available radio sources
     */
-  private final case class SourcesLoaded(sources: RadioModel.RadioSources)
+  private final case class SourcesLoaded(sources: List[RadioModel.RadioSource])
 
   /**
     * Alias for the type of all commands that are handled internally by this
@@ -131,9 +131,14 @@ object RadioPlayerActor:
         RadioMessageActorName
       )
 
-      playerService.radioSources.onComplete:
-        case Success(sources) => context.self ! SourcesLoaded(sources)
-        case Failure(exception) => context.log.error("Could not query the radio sources.", exception)
+      playerService.radioSources
+        .map: sources =>
+          sources.sources.sortWith: (source1, source2) =>
+            if source1.ranking != source2.ranking then source1.ranking > source2.ranking
+            else source1.name < source2.name
+        .onComplete:
+          case Success(sources) => context.self ! SourcesLoaded(sources)
+          case Failure(exception) => context.log.error("Could not query the radio sources.", exception)
 
       /**
         * Returns the behavior for handling commands based on the current state
@@ -157,7 +162,7 @@ object RadioPlayerActor:
             handleCommand(state)
 
           case SourcesLoaded(sources) =>
-            updateState(state.copy(radioSources = sources.sources))
+            updateState(state.copy(radioSources = sources))
 
           case message: RadioModel.RadioMessage =>
             val nextState = updateRadioState(message, state)
