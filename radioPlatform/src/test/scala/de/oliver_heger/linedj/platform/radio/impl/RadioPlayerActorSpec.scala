@@ -107,6 +107,12 @@ class RadioPlayerActorSpec extends ScalaTestWithActorTestKit, AnyFlatSpecLike, M
     helper.sendCommand(RadioPlayerCommands.StopPlayback)
       .verifyPlayerService(_.stopPlayback())
 
+  it should "shut down the player server on a corresponding command" in :
+    val helper = new ActorTestHelper
+
+    helper.sendCommand(RadioPlayerCommands.Shutdown)
+      .verifyPlayerService(_.shutdown())
+
   it should "select a radio source on a corresponding command" in :
     val helper = new ActorTestHelper
     val sourceID = "test-source-id"
@@ -379,6 +385,7 @@ class RadioPlayerActorSpec extends ScalaTestWithActorTestKit, AnyFlatSpecLike, M
       val service = mock[PlayerService]
       when(service.startPlayback()).thenReturn(Future.successful(()))
       when(service.stopPlayback()).thenReturn(Future.successful(()))
+      when(service.shutdown()).thenReturn(Future.successful(()))
       when(service.switchToSource(anyString)).thenReturn(Future.successful(()))
       when(service.radioSources).thenReturn(radioSourcesPromise.future)
       service

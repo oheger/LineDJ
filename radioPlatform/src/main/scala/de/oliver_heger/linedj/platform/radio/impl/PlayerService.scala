@@ -50,6 +50,9 @@ object PlayerService:
 
   /** The path of the WebSocket endpoint that publishes radio events. */
   final val EventsPath = s"$ApiPrefix/events"
+
+  /** The path to shut down the player server. */
+  final val ShutdownPath = "/api/shutdown"
 end PlayerService
 
 /**
@@ -126,6 +129,15 @@ trait PlayerService extends RadioModel.RadioJsonSupport:
     */
   def stopPlayback(): Future[Unit] =
     sendCommand(PlaybackStopPath)
+
+  /**
+    * Shuts down the radio player server.
+    *
+    * @return a future that is completed when the shutdown request has been
+    *         processed
+    */
+  def shutdown(): Future[Unit] =
+    sendCommand(ShutdownPath)
 
   /**
     * Returns the actor system used by this service.

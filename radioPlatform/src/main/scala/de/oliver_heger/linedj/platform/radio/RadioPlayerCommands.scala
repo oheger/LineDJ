@@ -47,3 +47,9 @@ enum RadioPlayerCommands:
     * @param sourceID the ID of the source to become the new current
     */
   case SelectRadioSource(sourceID: String)
+
+  /**
+    * Command to shut down the radio player server. After processing this
+    * command, the server is no longer available.
+    */
+  case Shutdown

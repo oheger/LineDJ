@@ -127,6 +127,13 @@ class PlayerServiceSpec(testSystem: ActorSystem) extends TestKit(testSystem), As
     service.stopPlayback() map : _ =>
       succeed
 
+  "shutdown" should "send a POST request to shut down the player server" in :
+    val expectedRequest = HttpRequest(method = HttpMethods.POST, uri = PlayerService.ShutdownPath)
+    val service = createStubService(expectedRequest, HttpResponse())
+
+    service.shutdown() map : _ =>
+      succeed
+
   "PlayerServiceImpl" should "send a request to the radio player server" in :
     val helper = new ServiceTestHelper
     val request = HttpRequest(method = HttpMethods.HEAD, uri = "/test/end-point")

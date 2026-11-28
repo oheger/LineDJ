@@ -157,6 +157,11 @@ object RadioPlayerActor:
             playerService.stopPlayback()
             handleCommand(state)
 
+          case RadioPlayerCommands.Shutdown =>
+            context.log.info("Received Shutdown command. Shutting down player server.")
+            playerService.shutdown()
+            handleCommand(state)
+
           case RadioPlayerCommands.SelectRadioSource(sourceID) =>
             playerService.switchToSource(sourceID)
             handleCommand(state)
