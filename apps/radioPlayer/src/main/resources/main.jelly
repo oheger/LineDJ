@@ -135,6 +135,7 @@
         <di:param refName="comp:metadataText"/>
         <di:param refName="statusLineController"/>
         <di:param refName="LineDJ_MessageBus"/>
+        <di:param refName="radioPlayer.shutdownServer"/>
       </di:constructor>
     </di:bean>
 

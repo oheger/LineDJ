@@ -22,6 +22,7 @@ import de.oliver_heger.linedj.player.server.model.RadioModel
 import net.sf.jguiraffe.gui.builder.action.ActionStore
 import net.sf.jguiraffe.gui.builder.components.model.{ListComponentHandler, StaticTextHandler}
 import net.sf.jguiraffe.gui.builder.event.{FormChangeEvent, FormChangeListener}
+import net.sf.jguiraffe.gui.builder.window.{WindowEvent, WindowListener}
 import org.apache.pekko.actor.Actor.Receive
 
 import scala.annotation.tailrec
@@ -51,13 +52,15 @@ end RadioController
   * @param metadataText         handler for the field to display metadata
   * @param statusLineController the controller for the status line
   * @param messageBus           the message bus
+  * @param shutdownServer       flag whether to shut down the server on exit
   */
 class RadioController(actionStore: ActionStore,
                       comboSources: ListComponentHandler,
                       metadataText: StaticTextHandler,
                       statusLineController: RadioStatusLineController,
-                      messageBus: MessageBus)
-  extends FormChangeListener, MessageBusListener:
+                      messageBus: MessageBus,
+                      shutdownServer: Boolean)
+  extends FormChangeListener, MessageBusListener, WindowListener:
 
   import RadioController.*
 
@@ -69,6 +72,22 @@ class RadioController(actionStore: ActionStore,
     * mode change events from the combo box have to be ignored.
     */
   private var sourcesUpdating = false
+
+  override def windowActivated(event: WindowEvent): Unit = ()
+
+  override def windowClosing(event: WindowEvent): Unit = ()
+
+  override def windowClosed(event: WindowEvent): Unit =
+    if shutdownServer then
+      messageBus.publish(RadioPlayerCommands.Shutdown)
+
+  override def windowDeactivated(event: WindowEvent): Unit = ()
+
+  override def windowDeiconified(event: WindowEvent): Unit = ()
+
+  override def windowIconified(event: WindowEvent): Unit = ()
+
+  override def windowOpened(event: WindowEvent): Unit = ()
 
   /**
     * @inheritdoc This implementation publishes a command to switch to the

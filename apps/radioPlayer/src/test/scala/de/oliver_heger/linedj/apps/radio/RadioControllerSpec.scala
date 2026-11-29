@@ -22,10 +22,13 @@ import de.oliver_heger.linedj.player.server.model.RadioModel
 import net.sf.jguiraffe.gui.builder.action.ActionStore
 import net.sf.jguiraffe.gui.builder.components.model.{ListComponentHandler, ListModel, StaticTextHandler}
 import net.sf.jguiraffe.gui.builder.event.FormChangeEvent
+import net.sf.jguiraffe.gui.builder.window.WindowEvent
 import org.mockito.Mockito.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatestplus.mockito.MockitoSugar
+
+import scala.concurrent.duration.DurationInt
 
 object RadioControllerSpec:
   /** The name of the start playback action. */
@@ -192,10 +195,34 @@ class RadioControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar:
 
     verify(helper.statusLineController).updateState(errorState)
 
+  it should "provide empty implementations of window listener methods" in :
+    val event = mock[WindowEvent]
+    val helper = new ControllerTestHelper
+
+    helper.controller.windowActivated(event)
+    helper.controller.windowClosed(event)
+    helper.controller.windowClosing(event)
+    helper.controller.windowDeactivated(event)
+    helper.controller.windowDeiconified(event)
+    helper.controller.windowIconified(event)
+    helper.controller.windowOpened(event)
+
+    verifyNoInteractions(event)
+    helper.messageBus.expectNoMessage(100.millis)
+
+  it should "send a shutdown command when the window is closed if configured" in :
+    val helper = new ControllerTestHelper(shutdownServer = true)
+
+    helper.controller.windowClosed(mock)
+
+    helper.messageBus.expectMessageType[RadioPlayerCommands] should be(RadioPlayerCommands.Shutdown)
+
   /**
     * A test helper class managing a test instance and its dependencies.
+    *
+    * @param shutdownServer the shutdown flag to pass to the controller
     */
-  private class ControllerTestHelper extends ActionTestHelper, MockitoSugar:
+  private class ControllerTestHelper(shutdownServer: Boolean = false) extends ActionTestHelper, MockitoSugar:
     /** Mock for the action store. */
     private val actionStore = createActionsAndActionStore()
 
@@ -212,7 +239,14 @@ class RadioControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar:
     val messageBus = new MessageBusTestImpl
 
     /** The controller to be tested. */
-    val controller = new RadioController(actionStore, comboSources, metadataText, statusLineController, messageBus)
+    val controller = new RadioController(
+      actionStore,
+      comboSources,
+      metadataText,
+      statusLineController,
+      messageBus,
+      shutdownServer
+    )
 
     messageBus.registerListener(controller.receive)
 

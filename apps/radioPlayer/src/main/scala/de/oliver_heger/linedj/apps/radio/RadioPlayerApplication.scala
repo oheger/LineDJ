@@ -17,10 +17,26 @@
 package de.oliver_heger.linedj.apps.radio
 
 import de.oliver_heger.linedj.platform.app.{ApplicationAsyncStartup, ClientApplication}
+import net.sf.jguiraffe.gui.app.ApplicationContext
 
 object RadioPlayerApplication:
   /** The name of this application. */
   final val ApplicationName = "radioPlayer"
+
+  /** Constant for the prefix for all configuration properties. */
+  final val ConfigPrefix = "radio.player"
+
+  /**
+    * Name of a configuration property that controls whether the player server
+    * should be shut down on application exit. The default is **false**.
+    */
+  final val PropShutdownServer = ConfigPrefix + ".shutdownServer"
+
+  /**
+    * The name of a bean of type Boolean that holds the flag whether the
+    * player server should be shut down on application exit.
+    */
+  final val BeanShutdownServer = ApplicationName + ".shutdownServer"
 end RadioPlayerApplication
 
 /**
@@ -32,4 +48,19 @@ end RadioPlayerApplication
   * by the UI.
   */
 class RadioPlayerApplication 
-  extends ClientApplication(RadioPlayerApplication.ApplicationName), ApplicationAsyncStartup
+  extends ClientApplication(RadioPlayerApplication.ApplicationName), ApplicationAsyncStartup:
+  import RadioPlayerApplication.*
+
+  /**
+    * @inheritdoc This implementation reads some properties from the management
+    *             configuration and adds them as beans to the main bean
+    *             context, so that they can be injected into other beans.
+    */
+  override def createApplicationContext(): ApplicationContext =
+    val appCtx = super.createApplicationContext()
+
+    addBeanDuringApplicationStartup(
+      BeanShutdownServer,
+      clientApplicationContext.managementConfiguration.getBoolean(PropShutdownServer, false)
+    )
+    appCtx
