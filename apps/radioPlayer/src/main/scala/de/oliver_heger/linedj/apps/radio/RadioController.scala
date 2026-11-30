@@ -18,9 +18,10 @@ package de.oliver_heger.linedj.apps.radio
 
 import de.oliver_heger.linedj.platform.comm.{MessageBus, MessageBusListener}
 import de.oliver_heger.linedj.platform.radio.{RadioPlayerCommands, RadioPlayerState}
+import de.oliver_heger.linedj.platform.ui.RotatingTextController
 import de.oliver_heger.linedj.player.server.model.RadioModel
 import net.sf.jguiraffe.gui.builder.action.ActionStore
-import net.sf.jguiraffe.gui.builder.components.model.{ListComponentHandler, StaticTextHandler}
+import net.sf.jguiraffe.gui.builder.components.model.ListComponentHandler
 import net.sf.jguiraffe.gui.builder.event.{FormChangeEvent, FormChangeListener}
 import net.sf.jguiraffe.gui.builder.window.{WindowEvent, WindowListener}
 import org.apache.pekko.actor.Actor.Receive
@@ -56,7 +57,7 @@ end RadioController
   */
 class RadioController(actionStore: ActionStore,
                       comboSources: ListComponentHandler,
-                      metadataText: StaticTextHandler,
+                      metadataText: RotatingTextController,
                       statusLineController: RadioStatusLineController,
                       messageBus: MessageBus,
                       shutdownServer: Boolean)

@@ -24,6 +24,8 @@ import org.scalatest.BeforeAndAfterEach
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
+import scala.concurrent.duration.{DurationInt, FiniteDuration}
+
 object RadioPlayerApplicationSpec:
   /** The name of the start playback action. */
   private val ActionStartPlayback = "startPlaybackAction"
@@ -123,3 +125,39 @@ class RadioPlayerApplicationSpec extends AnyFlatSpec, BeforeAndAfterEach, Matche
     )
 
     shutdownFlag.booleanValue() shouldBe false
+
+  it should "add a bean for the maxFieldSize configuration property" in :
+    configProperties += RadioPlayerApplication.PropMaxFieldSize -> java.lang.Integer.valueOf(17)
+    val application = activateApp(createApp())
+
+    val maxFieldSize = queryBean[Int](application.getMainWindowBeanContext, RadioPlayerApplication.BeanMaxFieldSize)
+
+    maxFieldSize should be(17)
+
+  it should "use a default maximum field size" in :
+    val application = activateApp(createApp())
+
+    val maxFieldSize = queryBean[Int](application.getMainWindowBeanContext, RadioPlayerApplication.BeanMaxFieldSize)
+
+    maxFieldSize should be(RadioPlayerApplication.DefaultMaxFieldSize)
+
+  it should "add a bean for the rotationDelay" in :
+    configProperties += RadioPlayerApplication.PropRotationSpeed -> java.lang.Integer.valueOf(4)
+    val application = activateApp(createApp())
+
+    val rotationDelay = queryBean[FiniteDuration](
+      application.getMainWindowBeanContext,
+      RadioPlayerApplication.BeanRotationDelay
+    )
+
+    rotationDelay should be(250.millis)
+
+  it should "use a default rotation delay" in :
+    val application = activateApp(createApp())
+
+    val rotationDelay = queryBean[FiniteDuration](
+      application.getMainWindowBeanContext,
+      RadioPlayerApplication.BeanRotationDelay
+    )
+
+    rotationDelay should be(1.second)

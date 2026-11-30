@@ -19,6 +19,8 @@ package de.oliver_heger.linedj.apps.radio
 import de.oliver_heger.linedj.platform.app.{ApplicationAsyncStartup, ClientApplication}
 import net.sf.jguiraffe.gui.app.ApplicationContext
 
+import scala.concurrent.duration.*
+
 object RadioPlayerApplication:
   /** The name of this application. */
   final val ApplicationName = "radioPlayer"
@@ -33,10 +35,41 @@ object RadioPlayerApplication:
   final val PropShutdownServer = ConfigPrefix + ".shutdownServer"
 
   /**
+    * Name of a configuration property that defines the maximum text length for
+    * the field displaying title information. If the text to be displayed
+    * exceeds this length, it is rotated.
+    */
+  final val PropMaxFieldSize = ConfigPrefix + ".maxFieldSize"
+
+  /**
+    * Name of a configuration property that defines the rotation speed in
+    * characters per second. If the title information is too long for the
+    * text field, the text is rotated with this speed.
+    */
+  final val PropRotationSpeed = ConfigPrefix + ".rotationSpeed"
+
+  /** Default value for the maxFieldSize property. */
+  final val DefaultMaxFieldSize = 25
+
+  /** Default value for the rotationSpeed property. */
+  final val DefaultRotationSpeed = 1
+
+  /**
     * The name of a bean of type Boolean that holds the flag whether the
     * player server should be shut down on application exit.
     */
   final val BeanShutdownServer = ApplicationName + ".shutdownServer"
+
+  /**
+    * The name of the bean defining the maximum length of the text field for
+    * title information. This controls when rotation should be used.
+    */
+  final val BeanMaxFieldSize = ApplicationName + ".maxFieldSize"
+
+  /**
+    * The name of the bean defining the delay for the rotation animation.
+    */
+  final val BeanRotationDelay = ApplicationName + ".rotationDelay"
 end RadioPlayerApplication
 
 /**
@@ -47,8 +80,9 @@ end RadioPlayerApplication
   * the message bus, and publishes the resulting radio player states consumed
   * by the UI.
   */
-class RadioPlayerApplication 
+class RadioPlayerApplication
   extends ClientApplication(RadioPlayerApplication.ApplicationName), ApplicationAsyncStartup:
+
   import RadioPlayerApplication.*
 
   /**
@@ -63,4 +97,14 @@ class RadioPlayerApplication
       BeanShutdownServer,
       clientApplicationContext.managementConfiguration.getBoolean(PropShutdownServer, false)
     )
+    addBeanDuringApplicationStartup(
+      BeanMaxFieldSize,
+      clientApplicationContext.managementConfiguration.getInt(PropMaxFieldSize, DefaultMaxFieldSize)
+    )
+    val rotationSpeed = clientApplicationContext.managementConfiguration.getInt(
+      PropRotationSpeed,
+      DefaultRotationSpeed
+    )
+    val rotationDelay = 1.second / rotationSpeed
+    addBeanDuringApplicationStartup(BeanRotationDelay, rotationDelay)
     appCtx

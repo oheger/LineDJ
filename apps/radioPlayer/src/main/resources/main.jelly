@@ -126,13 +126,35 @@
       </di:constructor>
     </di:bean>
 
+    <!-- Beans for rotating title information. -->
+    <di:bean name="rotationTimer"
+             beanClassName="de.oliver_heger.linedj.platform.ui.UITimer">
+      <di:constructor>
+        <di:param refName="radioPlayer.rotationDelay"/>
+        <di:param refName="jguiraffe.guiSynchronizer"/>
+      </di:constructor>
+      <di:shutdown>
+        <di:methodInvocation method="close"/>
+      </di:shutdown>
+    </di:bean>
+
+    <di:bean name="rotationController"
+             beanClassName="de.oliver_heger.linedj.platform.ui.RotatingTextController">
+      <di:constructor>
+        <di:param refName="rotationTimer"/>
+        <di:param refName="comp:metadataText"/>
+        <di:param refName="radioPlayer.maxFieldSize"/>
+        <di:param value=" * "/>
+      </di:constructor>
+    </di:bean>
+
     <!-- Radio controller -->
     <di:bean name="radioController"
       beanClassName="de.oliver_heger.linedj.apps.radio.RadioController">
       <di:constructor>
         <di:param refName="ACTION_STORE"/>
         <di:param refName="comp:comboStations"/>
-        <di:param refName="comp:metadataText"/>
+        <di:param refName="rotationController"/>
         <di:param refName="statusLineController"/>
         <di:param refName="LineDJ_MessageBus"/>
         <di:param refName="radioPlayer.shutdownServer"/>

@@ -16,11 +16,12 @@
 
 package de.oliver_heger.linedj.apps.radio
 
-import de.oliver_heger.linedj.platform.{ActionTestHelper, MessageBusTestImpl}
 import de.oliver_heger.linedj.platform.radio.{RadioPlayerCommands, RadioPlayerState}
+import de.oliver_heger.linedj.platform.ui.RotatingTextController
+import de.oliver_heger.linedj.platform.{ActionTestHelper, MessageBusTestImpl}
 import de.oliver_heger.linedj.player.server.model.RadioModel
 import net.sf.jguiraffe.gui.builder.action.ActionStore
-import net.sf.jguiraffe.gui.builder.components.model.{ListComponentHandler, ListModel, StaticTextHandler}
+import net.sf.jguiraffe.gui.builder.components.model.{ListComponentHandler, ListModel}
 import net.sf.jguiraffe.gui.builder.event.FormChangeEvent
 import net.sf.jguiraffe.gui.builder.window.WindowEvent
 import org.mockito.Mockito.*
@@ -229,8 +230,8 @@ class RadioControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar:
     /** Mock for the combo box with radio sources. */
     val comboSources: ListComponentHandler = createComboHandlerMock()
 
-    /** Mock for the metadata text field. */
-    val metadataText: StaticTextHandler = mock
+    /** Mock for the metadata text field controller. */
+    val metadataText: RotatingTextController = mock
 
     /** Mock for the status line controller. */
     val statusLineController: RadioStatusLineController = mock
