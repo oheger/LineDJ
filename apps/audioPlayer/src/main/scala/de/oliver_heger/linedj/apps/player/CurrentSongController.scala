@@ -19,10 +19,10 @@ package de.oliver_heger.linedj.apps.player
 import de.oliver_heger.linedj.archive.server.model.ArchiveModel
 import de.oliver_heger.linedj.platform.audio2.PlaybackProgress
 import de.oliver_heger.linedj.platform.ui.TextTimeFunctions.TextTimeFunc
-import de.oliver_heger.linedj.platform.ui.{DurationTransformer, TextTimeFunctions}
+import de.oliver_heger.linedj.platform.ui.{DurationTransformer, RotatingTextController, TextTimeFunctions}
 import de.oliver_heger.linedj.shared.archive.media.MediaFileUri
 import de.oliver_heger.linedj.shared.archive.metadata.{Checksums, MediaMetadata}
-import net.sf.jguiraffe.gui.builder.components.model.{ProgressBarHandler, StaticTextHandler, TableHandler}
+import net.sf.jguiraffe.gui.builder.components.model.{ProgressBarHandler, StaticTextHandler}
 
 object CurrentSongController:
   /** Constant for an empty/undefined field. */
@@ -58,17 +58,6 @@ object CurrentSongController:
     */
   private def generateAlbumValue(data: CurrentSongData): String =
     s"${data.song.getAlbum} (${data.song.getTrackNumber})"
-
-  /**
-    * Generates a map with the texts to be written into the details fields.
-    *
-    * @param funcs the map with the update functions
-    * @param data  data about the current song
-    * @return a map with handlers and the text to be assigned to them
-    */
-  private def fieldValues(funcs: Map[StaticTextHandler, PlaylistUpdateFunc],
-                          data: CurrentSongData): Map[StaticTextHandler, String] =
-    funcs map (e => (e._1, e._2(data)))
 
   /**
     * Internally used data class with all information about the current song in
@@ -112,28 +101,21 @@ end CurrentSongController
   * time, an instance is also informed about playback progress events.
   *
   * Sometimes the titles of songs or albums are pretty long and cannot be
-  * displayed fully in the UI. To handle this, a _rotation mode_ is
-  * supported. If the length of a property exceeds a configurable length, it is
-  * rotated, i.e. it scrolls through its value. Scrolling depends on incoming
-  * playback events and some configuration settings. Basically, the playback
-  * time is divided by a configurable scroll speed. The result is then used as
-  * offset of the first character of the property to be displayed.
+  * displayed fully in the UI. To handle this, the fields that can contain long
+  * texts are managed by [[RotatingTextController]] instances, which rotate
+  * their content if it exceeds a configured threshold.
   *
-  * @param tableHandler    the handler for the playlist table
-  * @param config          the application's configuration
-  * @param txtTitle        text control for the tile
-  * @param txtArtist       text control for the artist
-  * @param txtAlbum        text control for the album
+  * @param txtTitle        controller for the title field
+  * @param txtArtist       controller for the artist field
+  * @param txtAlbum        controller for the album field
   * @param txtTime         text control for the playback time
   * @param txtIndex        text control for the index in the playlist
   * @param txtYear         text control for the year
   * @param progressHandler the playback progress bar
   */
-class CurrentSongController(tableHandler: TableHandler,
-                            config: AudioPlayerConfig,
-                            txtTitle: StaticTextHandler,
-                            txtArtist: StaticTextHandler,
-                            txtAlbum: StaticTextHandler,
+class CurrentSongController(txtTitle: RotatingTextController,
+                            txtArtist: RotatingTextController,
+                            txtAlbum: RotatingTextController,
                             txtTime: StaticTextHandler,
                             txtIndex: StaticTextHandler,
                             txtYear: StaticTextHandler,
@@ -142,7 +124,14 @@ class CurrentSongController(tableHandler: TableHandler,
   import CurrentSongController.*
 
   /**
-    * The functions to be executed when there is a change in the current song.
+    * The functions to be executed when there is a change in the current song
+    * for fields that support text rotation.
+    */
+  private val rotationUpdateFunctions = createRotationUpdateFunctions()
+
+  /**
+    * The functions to be executed when there is a change in the current song
+    * for fields without text rotation.
     */
   private val playlistUpdateFunctions = createPlaylistUpdateFunctions()
 
@@ -196,34 +185,27 @@ class CurrentSongController(tableHandler: TableHandler,
     * @param data data about the new current song
     */
   private def updateUIUForCurrentSong(data: CurrentSongData): Unit =
-    val values = fieldValues(playlistUpdateFunctions, data)
-    values foreach (e => e._1 setText e._2)
+    rotationUpdateFunctions foreach (e => e._1.setText(e._2(data)))
+    playlistUpdateFunctions foreach (e => e._1.setText(e._2(data)))
     updateProgress(0)
-    timeUpdateFunctions = createTimeUpdateFunctions(data, config.maxUIFieldSize, config.rotationSpeed, values)
+    timeUpdateFunctions = createTimeUpdateFunctions(data)
 
   /**
     * Generates a map with update functions for fields based on the playback
-    * time. The map always contains the field for the playback time itself;
-    * in addition, rotation functions for longer fields are added.
+    * time. Currently, this is only the field for the playback time itself.
     *
-    * @param data   data about the current song
-    * @param maxLen the maximum field length
-    * @param speed  the rotation speed
-    * @param texts  the map with current texts
+    * @param data data about the current song
     * @return the map with time update functions
     */
-  private def createTimeUpdateFunctions(data: CurrentSongData, maxLen: Int, speed: Double,
-                                        texts: Map[StaticTextHandler, String]): Map[StaticTextHandler, TextTimeFunc] =
-    val rotates = texts.filter(e => e._2.length >= maxLen)
-      .foldLeft(Map.empty[StaticTextHandler, TextTimeFunc]): (m, e) =>
-        m + (e._1 -> TextTimeFunctions.rotateText(e._2, maxLen, scale = speed))
-    rotates + (txtTime -> TextTimeFunctions.withSuffix(" / " + data.sDuration)(TextTimeFunctions.formattedTime()))
+  private def createTimeUpdateFunctions(data: CurrentSongData): Map[StaticTextHandler, TextTimeFunc] =
+    Map(txtTime -> TextTimeFunctions.withSuffix(" / " + data.sDuration)(TextTimeFunctions.formattedTime()))
 
   /**
     * Clears all fields in the details pane. This method is called if there is
     * no current song in the playlist for which details could be displayed.
     */
   private def clearAllFields(): Unit =
+    rotationUpdateFunctions.keys foreach (_.setText(Empty))
     playlistUpdateFunctions.keys foreach (_.setText(Empty))
     timeUpdateFunctions = Map.empty
     updateProgress(0)
@@ -287,15 +269,25 @@ class CurrentSongController(tableHandler: TableHandler,
 
   /**
     * Generates the map with functions to be invoked when there is a change
-    * in the current song of the playlist.
+    * in the current song of the playlist for fields that support rotation.
+    *
+    * @return the map with rotation update functions
+    */
+  private def createRotationUpdateFunctions(): Map[RotatingTextController, PlaylistUpdateFunc] =
+    Map(
+      txtTitle -> (_.song.getTitle),
+      txtArtist -> (_.song.getArtist),
+      txtAlbum -> generateAlbumValue
+    )
+
+  /**
+    * Generates the map with functions to be invoked when there is a change
+    * in the current song of the playlist for fields without rotation.
     *
     * @return the map with playlist update functions
     */
   private def createPlaylistUpdateFunctions(): Map[StaticTextHandler, PlaylistUpdateFunc] =
     Map(
-      txtTitle -> (_.song.getTitle),
-      txtArtist -> (_.song.getArtist),
-      txtAlbum -> generateAlbumValue,
       txtIndex -> (data => s"${data.index} / ${data.playlistSize}"),
       txtYear -> (_.song.getInceptionYear),
       txtTime -> (DurationTransformer.formatDuration(0) + " / " + _.sDuration)

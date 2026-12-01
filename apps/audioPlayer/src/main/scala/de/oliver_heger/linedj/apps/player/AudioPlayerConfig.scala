@@ -42,11 +42,10 @@ object AudioPlayerConfig:
 
   /**
     * Configuration property defining the speed for scrolling in UI fields. The
-    * property value is a double interpreted as factor for the playback time. A
-    * value of 1 means that for each second 1 letter is scrolled; 2 means that
-    * every second two letters are scrolled (one every 500 millis), etc. A
-    * change of the playback time is reported every 100 millis; so a factor of
-    * 10 is the maximum.
+    * property value is a double interpreted as the number of characters to be
+    * scrolled per second. A value of 1 means that every second one letter is
+    * scrolled; 2 means that every second two letters are scrolled (one every
+    * 500 millis), etc.
     */
   final val PropRotationSpeed: String = ConfigPrefix + "rotationSpeed"
 
@@ -71,7 +70,7 @@ object AudioPlayerConfig:
 
   /**
     * Default value for the _rotationSpeed_ property. Per default, the
-    * scrolling speed is one character per playback second.
+    * scrolling speed is one character per second.
     */
   final val DefRotationSpeed = 1.0
 

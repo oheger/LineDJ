@@ -198,14 +198,54 @@
       </di:constructor>
     </di:bean>
 
+    <!-- Beans for rotating text in the details view. -->
+    <di:bean name="rotationTimer"
+             beanClassName="de.oliver_heger.linedj.platform.ui.UITimer">
+      <di:constructor>
+        <di:param refName="audioPlayer.rotationDelay"/>
+        <di:param refName="jguiraffe.guiSynchronizer"/>
+      </di:constructor>
+      <di:shutdown>
+        <di:methodInvocation method="close"/>
+      </di:shutdown>
+    </di:bean>
+
+    <di:bean name="titleRotationController"
+             beanClassName="de.oliver_heger.linedj.platform.ui.RotatingTextController">
+      <di:constructor>
+        <di:param refName="rotationTimer"/>
+        <di:param refName="comp:title"/>
+        <di:param refName="audioPlayer.maxFieldSize"/>
+        <di:param value=" * "/>
+      </di:constructor>
+    </di:bean>
+
+    <di:bean name="artistRotationController"
+             beanClassName="de.oliver_heger.linedj.platform.ui.RotatingTextController">
+      <di:constructor>
+        <di:param refName="rotationTimer"/>
+        <di:param refName="comp:artist"/>
+        <di:param refName="audioPlayer.maxFieldSize"/>
+        <di:param value=" * "/>
+      </di:constructor>
+    </di:bean>
+
+    <di:bean name="albumRotationController"
+             beanClassName="de.oliver_heger.linedj.platform.ui.RotatingTextController">
+      <di:constructor>
+        <di:param refName="rotationTimer"/>
+        <di:param refName="comp:albumAndTrack"/>
+        <di:param refName="audioPlayer.maxFieldSize"/>
+        <di:param value=" * "/>
+      </di:constructor>
+    </di:bean>
+
     <di:bean name="currentSongController"
              beanClassName="de.oliver_heger.linedj.apps.player.CurrentSongController">
       <di:constructor>
-        <di:param refName="comp:playlistTable"/>
-        <di:param refName="audioPlayer.config"/>
-        <di:param refName="comp:title"/>
-        <di:param refName="comp:artist"/>
-        <di:param refName="comp:albumAndTrack"/>
+        <di:param refName="titleRotationController"/>
+        <di:param refName="artistRotationController"/>
+        <di:param refName="albumRotationController"/>
         <di:param refName="comp:playbackTime"/>
         <di:param refName="comp:playlistIndex"/>
         <di:param refName="comp:year"/>

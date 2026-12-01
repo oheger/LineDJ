@@ -21,6 +21,7 @@ import de.oliver_heger.linedj.platform.audio2.playlist.{MediaFileInfoResolverSer
 import net.sf.jguiraffe.gui.app.ApplicationContext
 
 import java.util.concurrent.atomic.AtomicReference
+import scala.concurrent.duration.*
 
 object AudioPlayerApp:
   /** The name of this application. */
@@ -37,6 +38,17 @@ object AudioPlayerApp:
 
   /** The bean name for the media file resolver service. */
   final val BeanResolverService = ApplicationName + ".resolverService"
+
+  /**
+    * The bean name defining the maximum length of text fields in the details
+    * view. This controls when rotation should be used.
+    */
+  final val BeanMaxFieldSize = ApplicationName + ".maxFieldSize"
+
+  /**
+    * The bean name defining the delay for the rotation animation.
+    */
+  final val BeanRotationDelay = ApplicationName + ".rotationDelay"
 end AudioPlayerApp
 
 /**
@@ -77,10 +89,10 @@ class AudioPlayerApp extends ClientApplication(AudioPlayerApp.ApplicationName), 
     */
   override def createApplicationContext(): ApplicationContext =
     val appCtx = super.createApplicationContext()
-    addBeanDuringApplicationStartup(
-      BeanPlayerConfig,
-      AudioPlayerConfig(clientApplicationContext.managementConfiguration)
-    )
+    val config = AudioPlayerConfig(clientApplicationContext.managementConfiguration)
+    addBeanDuringApplicationStartup(BeanPlayerConfig, config)
+    addBeanDuringApplicationStartup(BeanMaxFieldSize, config.maxUIFieldSize)
+    addBeanDuringApplicationStartup(BeanRotationDelay, 1.second / config.rotationSpeed)
     addBeanDuringApplicationStartup(BeanPlaylistService, refPlaylistService.get())
     addBeanDuringApplicationStartup(BeanResolverService, refResolverService.get())
     appCtx

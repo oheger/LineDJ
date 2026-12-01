@@ -21,9 +21,12 @@ import de.oliver_heger.linedj.platform.audio2.playlist.{MediaFileInfoResolverSer
 import de.oliver_heger.linedj.platform.bus.MessageBusRegistration
 import net.sf.jguiraffe.gui.builder.action.ActionStore
 import org.apache.commons.configuration.Configuration
+import org.scalatest.BeforeAndAfterEach
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatestplus.mockito.MockitoSugar
+
+import scala.concurrent.duration.*
 
 object AudioPlayerAppSpec:
   /** Test value for the rotation speed configuration property. */
@@ -33,18 +36,25 @@ end AudioPlayerAppSpec
 /**
   * Test class for [[AudioPlayerApp]].
   */
-class AudioPlayerAppSpec extends AnyFlatSpec, Matchers, MockitoSugar, ApplicationTestSupport:
+class AudioPlayerAppSpec extends AnyFlatSpec, BeforeAndAfterEach, Matchers, MockitoSugar, ApplicationTestSupport:
 
   import AudioPlayerAppSpec.*
 
+  /** Additional properties for the management configuration in a test. */
+  private var configProperties = Map.empty[String, AnyRef]
+
+  override protected def afterEach(): Unit =
+    configProperties = Map.empty
+    super.afterEach()
+
   /**
-    * @inheritdoc This implementation adds properties to the configuration to
-    *             test whether the player configuration is constructed
-    *             correctly.
+    * @inheritdoc This implementation sets some properties in the management
+    *             configuration.
     */
   override def createClientApplicationContext(config: Configuration): ClientApplicationContext =
-    val ctx = super.createClientApplicationContext()
-    ctx.managementConfiguration.addProperty(AudioPlayerConfig.PropRotationSpeed, RotationSpeed)
+    val ctx = super.createClientApplicationContext(config)
+    configProperties.foreach: (key, value) =>
+      ctx.managementConfiguration.addProperty(key, value)
     ctx
 
   /**
@@ -100,10 +110,41 @@ class AudioPlayerAppSpec extends AnyFlatSpec, Matchers, MockitoSugar, Applicatio
     playerActions.forall(!_.isEnabled) shouldBe true
 
   it should "create a bean for the configuration in the application context" in :
+    configProperties += AudioPlayerConfig.PropRotationSpeed -> Double.box(RotationSpeed)
     val application = activateApp(createApp())
 
     val config = queryBean[AudioPlayerConfig](application, AudioPlayerApp.BeanPlayerConfig)
     config.rotationSpeed should be(RotationSpeed)
+
+  it should "create a bean for the maximum field size" in :
+    configProperties += AudioPlayerConfig.PropMaxFieldSize -> Int.box(17)
+    val application = activateApp(createApp())
+
+    val maxFieldSize = queryBean[Int](application, AudioPlayerApp.BeanMaxFieldSize)
+
+    maxFieldSize should be(17)
+
+  it should "use a default maximum field size" in :
+    val application = activateApp(createApp())
+
+    val maxFieldSize = queryBean[Int](application, AudioPlayerApp.BeanMaxFieldSize)
+
+    maxFieldSize should be(Integer.MAX_VALUE)
+
+  it should "create a bean for the rotation delay" in :
+    configProperties += AudioPlayerConfig.PropRotationSpeed -> Double.box(4)
+    val application = activateApp(createApp())
+
+    val rotationDelay = queryBean[FiniteDuration](application, AudioPlayerApp.BeanRotationDelay)
+
+    rotationDelay should be(250.millis)
+
+  it should "use a default rotation delay" in :
+    val application = activateApp(createApp())
+
+    val rotationDelay = queryBean[FiniteDuration](application, AudioPlayerApp.BeanRotationDelay)
+
+    rotationDelay should be(1.second)
 
   it should "create a bean for the playlist service" in :
     val app = activateApp(createApp())

@@ -39,8 +39,8 @@ The properties have the following meaning:
 |Defines the maximum size of a field in the details view. If the value of a field exceeds this limit, the field only shows a substring which is rotated (i.e. it scrolls).
 
 |rotationSpeed
-|Int
-|This property defines the speed for rotation, which is used for fields in the UI exceeding their maximum size. In this case, the portion of the value displayed is changed with the playback progress of the current song. A value of `1` in this property means, that the text is rotated for every second of elapsed playback time. With a value of `2` it rotates by 2 characters per second of elapsed playback time (one character every 500 milliseconds) and so on. Since updates of the playback time are reported every 100 milliseconds, a rotation speed of 10.0 is maximum.
+|Double
+|This property defines the speed for rotation, which is used for fields in the UI exceeding their maximum size. The value is the number of characters scrolled per second. A value of `1` means that the text is rotated by one character every second. With a value of `2` it rotates by 2 characters per second (one character every 500 milliseconds), and with `2.5` one character is scrolled every 400 milliseconds.
 
 |skipBackwardsThreshold
 |Int

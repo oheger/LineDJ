@@ -18,17 +18,15 @@ package de.oliver_heger.linedj.apps.player
 
 import de.oliver_heger.linedj.archive.server.model.ArchiveModel
 import de.oliver_heger.linedj.platform.audio2.PlaybackProgress
+import de.oliver_heger.linedj.platform.ui.RotatingTextController
 import de.oliver_heger.linedj.shared.archive.media.MediaFileUri
 import de.oliver_heger.linedj.shared.archive.metadata.{Checksums, MediaMetadata}
-import net.sf.jguiraffe.gui.builder.components.model.{ProgressBarHandler, StaticTextHandler, TableHandler}
-import org.apache.commons.configuration.PropertiesConfiguration
+import net.sf.jguiraffe.gui.builder.components.model.{ProgressBarHandler, StaticTextHandler}
 import org.mockito.Mockito.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatestplus.mockito.MockitoSugar
 
-import java.util
-import java.util.Collections
 import scala.concurrent.duration.*
 
 object CurrentSongControllerSpec:
@@ -59,9 +57,6 @@ object CurrentSongControllerSpec:
   /** The number of songs in the playlist. */
   private val PlaylistSize = 8
 
-  /** Maximum field size used by some tests. */
-  private val MaxFieldSize = 16
-
   /** A test file info object with all relevant properties of the test song. */
   private val TestFileInfo = ArchiveModel.MediaFileInfo(
     fileUri = MediaFileUri("testMediaFile"),
@@ -80,13 +75,6 @@ object CurrentSongControllerSpec:
 
   /** A test song data object containing the test file info. */
   private val TestSongData = SongData(TestFileInfo)
-
-  /** A file info object representing a song with undefined properties. */
-  private val UndefinedSong = ArchiveModel.MediaFileInfo(
-    fileUri = MediaFileUri("undefined"),
-    mediumID = Checksums.MediumChecksum("undefinedMedium"),
-    metadata = MediaMetadata.UndefinedMediaData
-  )
 
   /** A state object that references the test song. */
   private val StateWithDefinedSong = createUiState(Some(TestSongData))
@@ -119,30 +107,6 @@ object CurrentSongControllerSpec:
     val updatedFileInfo = TestSongData.fileInfo.copy(metadata = fMeta(TestSongData.fileInfo.metadata))
     val newSongData = SongData(updatedFileInfo)
     createUiState(Some(newSongData))
-
-  /**
-    * Creates a configuration object for the UI application. Some properties
-    * relevant for the class under test can be set.
-    *
-    * @param fieldSize the maximum field size
-    * @param speed     the rotation speed
-    * @return the application configuration
-    */
-  private def createUIConfig(fieldSize: Option[Int] = None, speed: Option[Int] = None): AudioPlayerConfig =
-    val config = new PropertiesConfiguration
-    fieldSize.foreach(s => config.addProperty(AudioPlayerConfig.PropMaxFieldSize, s))
-    speed.foreach(s => config.addProperty(AudioPlayerConfig.PropRotationSpeed, s))
-    AudioPlayerConfig(config)
-
-  /**
-    * Generates a rotated text.
-    *
-    * @param s  the original text
-    * @param by the number of characters to scroll
-    * @return the rotated text
-    */
-  private def rotate(s: String, by: Int): String =
-    (s + " * " + s).substring(by, MaxFieldSize + by)
 end CurrentSongControllerSpec
 
 /**
@@ -261,31 +225,6 @@ class CurrentSongControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar:
 
     helper.sendProgress(0, 1)
 
-  it should "rotate fields that are too long" in :
-    val helper = new ControllerTestHelper(config = createUIConfig(fieldSize = Some(MaxFieldSize)))
-
-    helper.triggerStateChange(StateWithDefinedSong)
-      .sendProgress(timeOfs = 1, posOfs = 0)
-      .verifyTitle(rotate(Title, 1))
-      .verifyAlbum(rotate(Album, 1))
-      .verifyArtist(Artist)
-
-  it should "handle larger offsets when rotating" in :
-    val Offset = 12
-    val Time = (Title.length + 3) * 5 + Offset
-    val helper = new ControllerTestHelper(config = createUIConfig(fieldSize = Some(MaxFieldSize)))
-
-    helper.triggerStateChange(StateWithDefinedSong)
-      .sendProgress(timeOfs = Time, posOfs = 0)
-      .verifyTitle(rotate(Title, Offset))
-
-  it should "handle the rotation speed" in :
-    val helper = new ControllerTestHelper(config = createUIConfig(fieldSize = Some(MaxFieldSize), speed = Some(2)))
-
-    helper.triggerStateChange(StateWithDefinedSong)
-      .sendProgress(timeOfs = 2, posOfs = 0)
-      .verifyTitle(rotate(Title, 4))
-
   it should "update the progress bar correctly" in :
     val helper = new ControllerTestHelper
 
@@ -320,24 +259,16 @@ class CurrentSongControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar:
 
   /**
     * Test helper class managing a test instance and its dependencies.
-    *
-    * @param config the configuration for the UI application
     */
-  private class ControllerTestHelper(config: AudioPlayerConfig = createUIConfig()):
-    /** The collection serving as table model. */
-    private val tableModel = createTableModel()
+  private class ControllerTestHelper:
+    /** Rotation controller for the title property. */
+    private val txtTitle = createRotationController()
 
-    /** Mock for the table handler. */
-    private val tableHandler = createTableHandler()
+    /** Rotation controller for the artist property. */
+    private val txtArtist = createRotationController()
 
-    /** Text handler for the title property. */
-    private val txtTitle = createTextHandler()
-
-    /** Text handler for the artist property. */
-    private val txtArtist = createTextHandler()
-
-    /** Text handler for the album property. */
-    private val txtAlbum = createTextHandler()
+    /** Rotation controller for the album property. */
+    private val txtAlbum = createRotationController()
 
     /** Text handler for the duration property. */
     private val txtDuration = createTextHandler()
@@ -377,25 +308,13 @@ class CurrentSongControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar:
       this
 
     /**
-      * Allows changing the metadata of the current song in the playlist.
-      *
-      * @param fMeta a function to update the current metadata
-      * @return this test helper
-      */
-    def updateCurrentMetaData(fMeta: MediaMetadata => MediaMetadata): ControllerTestHelper =
-      val oldSong = tableModel.get(Index).asInstanceOf[SongData]
-      val updatedFileInfo = oldSong.fileInfo.copy(metadata = fMeta(oldSong.fileInfo.metadata))
-      tableModel.set(Index, SongData(updatedFileInfo))
-      this
-
-    /**
       * Verifies that the correct title text was set.
       *
       * @param title the expected text
       * @return this text helper
       */
     def verifyTitle(title: String = Title): ControllerTestHelper =
-      verifyTextHandler(txtTitle, title)
+      verifyRotationController(txtTitle, title)
 
     /**
       * Verifies that the correct artist text was set.
@@ -404,7 +323,7 @@ class CurrentSongControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar:
       * @return this text helper
       */
     def verifyArtist(artist: String = Artist): ControllerTestHelper =
-      verifyTextHandler(txtArtist, artist)
+      verifyRotationController(txtArtist, artist)
 
     /**
       * Verifies that the correct album text was set.
@@ -413,7 +332,7 @@ class CurrentSongControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar:
       * @return this text helper
       */
     def verifyAlbum(album: String = Album): ControllerTestHelper =
-      verifyTextHandler(txtAlbum, album)
+      verifyRotationController(txtAlbum, album)
 
     /**
       * Verifies that the correct index text was set.
@@ -474,14 +393,24 @@ class CurrentSongControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar:
       this
 
     /**
+      * Verifies that a text was correctly set for a rotating text controller.
+      *
+      * @param controller the rotating text controller
+      * @param txt        the expected text
+      * @return this test helper
+      */
+    private def verifyRotationController(controller: RotatingTextController,
+                                         txt: String): ControllerTestHelper =
+      verify(controller).setText(txt)
+      this
+
+    /**
       * Creates a test controller instance.
       *
       * @return the test controller
       */
     private def createController(): CurrentSongController =
       new CurrentSongController(
-        tableHandler,
-        config,
         txtTitle,
         txtArtist,
         txtAlbum,
@@ -499,25 +428,8 @@ class CurrentSongControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar:
     private def createTextHandler(): StaticTextHandler = mock[StaticTextHandler]
 
     /**
-      * Creates the collection for the table model. The collection contains a
-      * number of dummy songs and the test song at the correct position.
+      * Creates a mock for a rotating text controller.
       *
-      * @return the initialized table model collection
+      * @return the mock rotating text controller
       */
-    private def createTableModel(): java.util.List[AnyRef] =
-      val model = new util.ArrayList[AnyRef](PlaylistSize)
-      model addAll Collections.nCopies(PlaylistSize, UndefinedSong)
-      model.set(Index, TestSongData)
-      model
-
-    /**
-      * Creates a mock for the table handler. The mock is already configured
-      * with some basic behavior.
-      *
-      * @return the mock for the table handler
-      */
-    private def createTableHandler(): TableHandler =
-      val handler = mock[TableHandler]
-      when(handler.getModel).thenReturn(tableModel)
-      when(handler.getSelectedIndex).thenReturn(Index)
-      handler
+    private def createRotationController(): RotatingTextController = mock[RotatingTextController]
