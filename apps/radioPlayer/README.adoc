@@ -1,0 +1,70 @@
+:toc:
+:toc-placement!:
+:toclevels: 3
+= LineDJ Radio Player
+
+This module implements a UI for the internet radio player managed by the link:../../radioPlatform/README.adoc[Radio Platform] project.
+
+toc::[]
+
+== Functionality
+The radio player application implements a minimum UI which shows the current status of the radio player and allows controlling radio playback. The UI starts up, once the connection to the player server (implemented by the link:../../playerServer/README.adoc[Player Server] module) could be established by the _Radio Platform_.
+
+The UI has two buttons for starting and stopping playback, and a combo box for selecting the radio source to be played. A status line shows some information about the currently played radio source and whether a replacement source is currently active. If supported by the radio station, metadata about the stream is retrieved and displayed; this typically contains information about the currently played title and artist. The UI updates itself when new status information from the _Radio Platform_ arrives, for instance, if new metadata about the current stream is available or if playback of another radio source starts.
+
+== Installation
+The radio player application is an https://www.osgi.org/[OSGi] application. It requires an OSGi framework for its execution and has to be setup accordingly. The main link:../build.sbt[Build file] has a subproject named _radioOsgiImage_ that generates an executable OSGi image for this application. Note that you may have to tweak the build to adapt the image to the OSGi framework of your
+choice. Information how this is done and about OSGi images in general is available in the link:../images/README.adoc[README] of the _images_ folder.
+
+Provided that you have a working build configuration, start https://www.scala-sbt.org/[sbt] passing it the path to your OSGi image templates, e.g.
+
+ sbt -mem 4096 -Dosgi.image.rootPath=/data/dev/osgi-templates
+
+Then execute the following commands:
+
+[source]
+----
+$ project radioOsgiImage
+$ clean
+$ osgiImage
+----
+
+This compiles the necessary projects and generates the executable OSGi image. The location of this image is printed in the build log.
+
+== Configuration
+Since the application does not implement radio playback itself, but just serves as a frontend for the link:../../radioPlatform/README.adoc[Radio Platform] module, the supported configuration options are limited to a number of UI-related settings. They need to be placed in a file named `.lineDJ-radioPlayer-management.xml` in the current user's home directory. The following fragment shows an example configuration with all supported options:
+
+[source,xml]
+----
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<configuration>
+  <radio>
+    <player>
+      <maxFieldSize>50</maxFieldSize>
+      <rotationSpeed>5</rotationSpeed>
+      <shutdownServer>true</shutdownServer>
+    </player>
+  </radio>
+</configuration>
+----
+
+Table <<tab_radio_player_config>> lists all supported configuration options. Note that all options are optional; for missing settings, default values are applied.
+
+[#tab_radio_player_config]
+.Radio player configuration options
+[cols="1,3,1",options="header"]
+|====
+| Property | Description | Default
+| maxFieldSize
+| The maximum length of a text that can be displayed directly in the field for metadata. Longer texts are shortened and rotated.
+| 25
+
+| rotationSpeed
+| If metadata exceeds the length configured via the
+`maxFieldSize` property, the text is rotated, so that all characters are eventually visible. The rotation speed defines the number of characters the text is rotated in a second. A value of 1 means that the text rotates by 1 character every second; a value of 2 yields a rotation by 1 character every 500 millis and so on.
+| 1
+
+| shutdownServer
+| A boolean flag that controls whether the Player Server should be shut down when the application exits. This is useful if the server runs locally, and the UI application is the only client.
+| false
+|====
