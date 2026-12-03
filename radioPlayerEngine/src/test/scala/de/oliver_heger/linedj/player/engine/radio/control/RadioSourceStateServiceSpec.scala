@@ -92,7 +92,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
 
   import RadioSourceStateServiceSpec._
 
-  "RadioSourceStateServiceImpl" should "define a correct initial state" in:
+  "RadioSourceStateServiceImpl" should "define a correct initial state" in :
     import de.oliver_heger.linedj.player.engine.radio.control.RadioSourceStateServiceImpl.InitialState._
     sourcesConfig should be(RadioSourceConfig.Empty)
     rankedSources shouldBe empty
@@ -102,7 +102,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
     actions shouldBe empty
     seqNo should be(0)
 
-  it should "update the state for a new configuration" in:
+  it should "update the state for a new configuration" in :
     val sourcesMap = RadioSourceConfigTestHelper.TestSourcesQueryMap +
       (radioSource(4) -> List(hours(6, 7)))
     val rankingFunc: RadioSource => Int = src =>
@@ -142,7 +142,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
     val evalFuncResult = futureResult(evalFunc(evalService, refDate, ec))
     evalFuncResult should be(evalResponse)
 
-  it should "update the state for a new configuration if already a source is being played" in:
+  it should "update the state for a new configuration if already a source is being played" in :
     val SeqNo = 17
     val sourcesConfig = RadioSourceConfigTestHelper.createSourceConfig(RadioSourceConfigTestHelper.TestSourcesQueryMap)
     val currentSource = sourcesConfig.sources(1)
@@ -159,7 +159,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
 
       case a => fail("Unexpected action: " + a)
 
-  it should "update the state for a valid reevaluation" in:
+  it should "update the state for a valid reevaluation" in :
     val SeqNo = 21
     val sourcesConfig = RadioSourceConfigTestHelper.createSourceConfig(RadioSourceConfigTestHelper.TestSourcesQueryMap)
     val currentSource = sourcesConfig.sources.head
@@ -177,7 +177,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
 
       case a => fail("Unexpected action: " + a)
 
-  it should "update the state for a stale reevaluation" in:
+  it should "update the state for a stale reevaluation" in :
     val SeqNo = 23
     val sourcesConfig = RadioSourceConfigTestHelper.createSourceConfig(RadioSourceConfigTestHelper.TestSourcesQueryMap)
     val currentSource = sourcesConfig.sources.head
@@ -216,10 +216,10 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
     nextState.actions should contain allElementsOf List(ExistingAction, scheduleAction)
     nextState.actions should contain allElementsOf expectedActions
 
-  it should "handle an evaluation result of type After" in:
+  it should "handle an evaluation result of type After" in :
     checkAfterEvaluationResult(sourceChanged = false, Nil)
 
-  it should "handle an evaluation result of type After for a changed source" in:
+  it should "handle an evaluation result of type After for a changed source" in :
     val playAction = RadioSourceStateService.PlayCurrentSource(radioSource(1), None)
     checkAfterEvaluationResult(sourceChanged = true, List(playAction), seqDelta = 1)
 
@@ -251,14 +251,14 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
     nextState.actions should contain allElementsOf List(scheduleAction, ExistingAction)
     nextState.actions should contain allElementsOf expectedActions
 
-  it should "handle an evaluation result of type Before" in:
+  it should "handle an evaluation result of type Before" in :
     checkBeforeEvaluationResult(sourceChanged = false, Nil)
 
-  it should "handle an evaluation result of type Before for a changed source" in:
+  it should "handle an evaluation result of type Before for a changed source" in :
     val playAction = RadioSourceStateService.PlayCurrentSource(radioSource(1), None)
     checkBeforeEvaluationResult(sourceChanged = true, List(playAction), seqDelta = 1)
 
-  it should "handle an evaluation result of type Before with a date in the far future" in:
+  it should "handle an evaluation result of type Before with a date in the far future" in :
     val SeqNo = 33
     val ExistingAction = mock[RadioSourceStateService.StateAction]
     val refTime = LocalDateTime.of(2023, Month.MARCH, 11, 21, 9, 12)
@@ -275,7 +275,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
     nextState.seqNo should be(SeqNo)
     nextState.actions should contain theSameElementsInOrderAs List(expectedAction, ExistingAction)
 
-  it should "limit the delay for the next evaluation to the configured maximum" in:
+  it should "limit the delay for the next evaluation to the configured maximum" in :
     val SeqNo = 33
     val ExistingAction = mock[RadioSourceStateService.StateAction]
     val refTime = LocalDateTime.of(2023, Month.JANUARY, 23, 22, 8, 11)
@@ -337,13 +337,13 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
 
       case a => fail("Unexpected action: " + a)
 
-  it should "handle an evaluation result of type Inside" in:
+  it should "handle an evaluation result of type Inside" in :
     checkInsideEvaluationResult(sourceChanged = false)
 
-  it should "handle an evaluation result of type Inside for a changed source" in:
+  it should "handle an evaluation result of type Inside for a changed source" in :
     checkInsideEvaluationResult(sourceChanged = true)
 
-  it should "handle a stale evaluation result" in:
+  it should "handle a stale evaluation result" in :
     val SeqNo = 39
     val refTime = LocalDateTime.now()
     val insideTime = LocalDateTime.of(2023, Month.JANUARY, 24, 22, 11, 33)
@@ -357,7 +357,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
 
     nextState should be(state)
 
-  it should "handle an evaluation result of type After if a replacement source is active" in:
+  it should "handle an evaluation result of type After if a replacement source is active" in :
     val SeqNo = 41
     val ExistingAction = mock[RadioSourceStateService.StateAction]
     val refTime = LocalDateTime.of(2023, Month.JANUARY, 25, 21, 40, 54)
@@ -377,7 +377,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
     nextState.actions should contain theSameElementsAs List(expectedScheduleAction, expectedReplaceAction,
       ExistingAction)
 
-  it should "handle an evaluation result of type Before if a replacement source is active" in:
+  it should "handle an evaluation result of type Before if a replacement source is active" in :
     val SeqNo = 43
     val ExistingAction = mock[RadioSourceStateService.StateAction]
     val refTime = LocalDateTime.of(2023, Month.JANUARY, 25, 21, 42, 44)
@@ -398,7 +398,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
     nextState.actions should contain theSameElementsAs List(expectedScheduleAction, expectedReplaceAction,
       ExistingAction)
 
-  it should "handle a successful result of a replacement selection" in:
+  it should "handle a successful result of a replacement selection" in :
     val SeqNo = 47
     val currentSource = radioSource(1)
     val replacementSource = radioSource(17)
@@ -421,7 +421,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
     nextState.actions should contain theSameElementsAs List(expectedScheduleAction, expectedReplaceAction,
       ExistingAction)
 
-  it should "handle a failed result of a replacement selection" in:
+  it should "handle a failed result of a replacement selection" in :
     val SeqNo = 51
     val currentSource = radioSource(1)
     val replacementSource = radioSource(33)
@@ -440,7 +440,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
     nextState.replacementSource shouldBe empty
     nextState.actions should contain theSameElementsAs List(expectedScheduleAction, ExistingAction)
 
-  it should "handle a failed result of a replacement selection for a changed source" in:
+  it should "handle a failed result of a replacement selection for a changed source" in :
     val SeqNo = 51
     val currentSource = radioSource(1)
     val replacementSource = radioSource(33)
@@ -460,7 +460,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
     nextState.replacementSource shouldBe empty
     nextState.actions should contain theSameElementsAs List(expectedScheduleAction, expectedPlayAction, ExistingAction)
 
-  it should "not send a replacement starts action if the same replacement is selected again" in:
+  it should "not send a replacement starts action if the same replacement is selected again" in :
     val SeqNo = 53
     val currentSource = radioSource(1)
     val replacementSource = radioSource(25)
@@ -481,7 +481,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
     nextState.replacementSource should be(Some(replacementSource))
     nextState.actions should contain theSameElementsAs List(expectedScheduleAction, ExistingAction)
 
-  it should "ignore a stale result of a replacement selection" in:
+  it should "ignore a stale result of a replacement selection" in :
     val SeqNo = 57
     val currentSource = radioSource(1)
     val replacementSource = radioSource(59)
@@ -496,16 +496,18 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
 
     nextState should be(state)
 
-  it should "set a new current source" in:
+  it should "set a new current source" in :
     val SeqNo = 59
     val sourcesConfig = RadioSourceConfigTestHelper.createSourceConfig(RadioSourceConfigTestHelper.TestSourcesQueryMap)
     val oldSource = sourcesConfig.sources.head
     val newSource = sourcesConfig.sources(1)
-    val replacementSource = sourcesConfig.sources(2)
     val ExistingAction = mock[RadioSourceStateService.StateAction]
-    val state = RadioSourceStateServiceImpl.InitialState.copy(currentSource = Some(oldSource),
-      replacementSource = Some(replacementSource), actions = List(ExistingAction), seqNo = SeqNo,
-      sourcesConfig = sourcesConfig)
+    val state = RadioSourceStateServiceImpl.InitialState.copy(
+      currentSource = Some(oldSource),
+      actions = List(ExistingAction),
+      seqNo = SeqNo,
+      sourcesConfig = sourcesConfig
+    )
 
     val service = new RadioSourceStateServiceImpl(TestConfig)
     val nextState = modifyState(service.setCurrentSource(newSource), state)
@@ -516,13 +518,43 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
     nextState.actions should have size 3
     nextState.actions should contain(ExistingAction)
 
-    nextState.actions should contain(ReportNewSelectedSource(newSource))
+    nextState.actions should contain(ReportNewSelectedSource(newSource, None))
     nextState.actions.find(_.isInstanceOf[TriggerEvaluation]) match
       case Some(TriggerEvaluation(evalFunc, true)) =>
         checkEvalFunc(sourcesConfig, newSource, evalFunc, SeqNo + 1)
       case _ => fail("No evaluation triggered.")
 
-  it should "handle setting a new source which does not change anything" in:
+  it should "set a new current source if a replacement source is active" in :
+    val SeqNo = 59
+    val sourcesConfig = RadioSourceConfigTestHelper.createSourceConfig(RadioSourceConfigTestHelper.TestSourcesQueryMap)
+    val oldSource = sourcesConfig.sources.head
+    val newSource = sourcesConfig.sources(1)
+    val replacementSource = sourcesConfig.sources(2)
+    val ExistingAction = mock[RadioSourceStateService.StateAction]
+    val state = RadioSourceStateServiceImpl.InitialState.copy(
+      currentSource = Some(oldSource),
+      replacementSource = Some(replacementSource),
+      actions = List(ExistingAction),
+      seqNo = SeqNo,
+      sourcesConfig = sourcesConfig
+    )
+
+    val service = new RadioSourceStateServiceImpl(TestConfig)
+    val nextState = modifyState(service.setCurrentSource(newSource), state)
+
+    nextState.seqNo should be(SeqNo + 1)
+    nextState.currentSource should be(Some(newSource))
+    nextState.replacementSource shouldBe empty
+    nextState.actions should have size 3
+    nextState.actions should contain(ExistingAction)
+
+    nextState.actions should contain(ReportNewSelectedSource(newSource, Some(replacementSource)))
+    nextState.actions.find(_.isInstanceOf[TriggerEvaluation]) match
+      case Some(TriggerEvaluation(evalFunc, true)) =>
+        checkEvalFunc(sourcesConfig, newSource, evalFunc, SeqNo + 1)
+      case _ => fail("No evaluation triggered.")
+
+  it should "handle setting a new source which does not change anything" in :
     val SeqNo = 61
     val sourcesConfig = RadioSourceConfigTestHelper.createSourceConfig(RadioSourceConfigTestHelper.TestSourcesQueryMap)
     val source = sourcesConfig.sources(1)
@@ -538,17 +570,19 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
         checkEvalFunc(sourcesConfig, source, evalFunc, SeqNo + 1)
       case a => fail("Unexpected state action: " + a)
 
-  it should "check whether the source is enabled when setting a new source" in:
+  it should "check whether the source is enabled when setting a new source" in :
     val SeqNo = 77
     val sourcesConfig = RadioSourceConfigTestHelper.createSourceConfig(RadioSourceConfigTestHelper.TestSourcesQueryMap)
     val oldSource = sourcesConfig.sources.head
     val newSource = sourcesConfig.sources(1)
     val replacementSource = sourcesConfig.sources(2)
-    val state = RadioSourceStateServiceImpl.InitialState.copy(currentSource = Some(oldSource),
+    val state = RadioSourceStateServiceImpl.InitialState.copy(
+      currentSource = Some(oldSource),
       replacementSource = Some(replacementSource),
       seqNo = SeqNo,
       disabledSources = Set(newSource),
-      sourcesConfig = sourcesConfig)
+      sourcesConfig = sourcesConfig
+    )
 
     val service = new RadioSourceStateServiceImpl(TestConfig)
     val nextState = modifyState(service.setCurrentSource(newSource), state)
@@ -557,7 +591,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
     nextState.currentSource should be(Some(newSource))
 
     nextState.actions should have size 2
-    val reportNewSourceAction = ReportNewSelectedSource(newSource)
+    val reportNewSourceAction = ReportNewSelectedSource(newSource, Some(replacementSource))
     val triggerActions = nextState.actions.filterNot(_ == reportNewSourceAction)
     triggerActions should have size 1
     triggerActions.head match
@@ -575,7 +609,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
 
       case a => fail("Unexpected action: " + a)
 
-  it should "support disabling a source" in:
+  it should "support disabling a source" in :
     val source1 = radioSource(42)
     val source2 = radioSource(84)
 
@@ -590,7 +624,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
     nextState.actions shouldBe empty
     nextState.seqNo should be(2)
 
-  it should "support enabling a source again" in:
+  it should "support enabling a source again" in :
     val source1 = radioSource(42)
     val source2 = radioSource(84)
 
@@ -606,7 +640,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
     nextState.actions shouldBe empty
     nextState.seqNo should be(3)
 
-  it should "support disabling the current source" in:
+  it should "support disabling the current source" in :
     val SeqNo = 83
     val sourcesConfig = RadioSourceConfigTestHelper.createSourceConfig(RadioSourceConfigTestHelper.TestSourcesQueryMap)
     val currentSource = sourcesConfig.sources(1)
@@ -631,7 +665,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
 
       case a => fail("Unexpected action: " + a)
 
-  it should "support disabling the currently played replacement source" in:
+  it should "support disabling the currently played replacement source" in :
     val SeqNo = 89
     val sourcesConfig = RadioSourceConfigTestHelper.createSourceConfig(RadioSourceConfigTestHelper.TestSourcesQueryMap)
     val currentSource = sourcesConfig.sources.head
@@ -649,7 +683,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
 
       case a => fail("Unexpected action: " + a)
 
-  it should "support enabling the current source" in:
+  it should "support enabling the current source" in :
     val SeqNo = 91
     val sourcesConfig = RadioSourceConfigTestHelper.createSourceConfig(RadioSourceConfigTestHelper.TestSourcesQueryMap)
     val currentSource = radioSource(1)
@@ -670,7 +704,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
 
       case a => fail("Unexpected action: " + a)
 
-  it should "support enabling a replacement source with higher ranking than the current one" in:
+  it should "support enabling a replacement source with higher ranking than the current one" in :
     val SeqNo = 91
     val sourcesConfig = RadioSourceConfigTestHelper.createSourceConfig(RadioSourceConfigTestHelper.TestSourcesQueryMap)
     val currentSource = radioSource(1)
@@ -692,7 +726,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
 
       case a => fail("Unexpected action: " + a)
 
-  it should "not trigger a re-evaluation when a source with an equal ranking is enabled" in:
+  it should "not trigger a re-evaluation when a source with an equal ranking is enabled" in :
     val SeqNo = 97
     val sourcesConfig = RadioSourceConfigTestHelper.createSourceConfig(RadioSourceConfigTestHelper.TestSourcesQueryMap,
       rankingF = _ => 42)
@@ -708,7 +742,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
 
     nextState.actions shouldBe empty
 
-  it should "support reading the current actions" in:
+  it should "support reading the current actions" in :
     val action1 = mock[StateAction]
     val action2 = mock[StateAction]
     val action3 = mock[StateAction]

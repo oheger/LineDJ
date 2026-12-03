@@ -118,11 +118,15 @@ object RadioSourceStateService:
 
   /**
     * A specific [[StateAction]] that indicates a change of the selected radio
-    * source. This change needs to be propagated as an event.
+    * source. If a replacement source is currently active, it ends, as now a
+    * connection to the new source is established. This change needs to be
+    * propagated as an event.
     *
     * @param selectedSource the new selected radio source
+    * @param optReplacementSource the optional replacement source
     */
-  case class ReportNewSelectedSource(selectedSource: RadioSource) extends StateAction
+  case class ReportNewSelectedSource(selectedSource: RadioSource,
+                                     optReplacementSource: Option[RadioSource]) extends StateAction
 
   /**
     * A data class representing the current state of radio sources.
@@ -440,20 +444,21 @@ class RadioSourceStateServiceImpl(val config: RadioPlayerConfig) extends RadioSo
     else s
   }
 
-  override def setCurrentSource(source: RadioSource): StateUpdate[Unit] = modify { s =>
+  override def setCurrentSource(source: RadioSource): StateUpdate[Unit] = modify : s =>
     val nextSeq = s.seqNo + 1
     val evalFunc = checkSourceEvalFunc(source, s, s.sourcesConfig, config, nextSeq)
     val sourceChanged = !s.currentSource.contains(source)
     val trigger = TriggerEvaluation(evalFunc, sourceChanged = sourceChanged)
     val actionsWithTrigger = trigger :: s.actions
-    val nextActions = if sourceChanged then ReportNewSelectedSource(source) :: actionsWithTrigger
-    else actionsWithTrigger
+    val nextActions = if sourceChanged then
+      ReportNewSelectedSource(source, s.replacementSource) :: actionsWithTrigger
+    else
+      actionsWithTrigger
 
     s.copy(currentSource = Some(source),
       replacementSource = None,
       seqNo = nextSeq,
       actions = nextActions)
-  }
 
   override def disableSource(source: RadioSource): StateUpdate[Unit] = modify { s =>
     val stateWithDisabledSource = s.copy(disabledSources = s.disabledSources + source, seqNo = s.seqNo + 1)

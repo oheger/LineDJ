@@ -199,7 +199,7 @@ object RadioSourceStateActor:
 
   /**
     * Updates the current radio source state according to the given update.
-    * Afterwards, state actions are read and processed.
+    * Afterward, state actions are read and processed.
     *
     * @param dependencies an object collecting all dependencies
     * @param state        the current radio source state
@@ -226,16 +226,19 @@ object RadioSourceStateActor:
     * @param action       the action to be processed
     */
   private def processStateAction(dependencies: Dependencies, action: RadioSourceStateService.StateAction): Unit =
-    implicit val ec: ExecutionContext = dependencies.context.system.executionContext
+    given ec: ExecutionContext = dependencies.context.system.executionContext
+
+    def notifyReplacementEnds(optReplacementSource: Option[RadioSource]): Unit =
+      optReplacementSource foreach : replacement =>
+        dependencies.eventActor ! RadioSourceReplacementEndEvent(replacement)
 
     action match
       case RadioSourceStateService.PlayCurrentSource(currentSource, optReplacementSource) =>
-        optReplacementSource foreach { replacement =>
-          dependencies.eventActor ! RadioSourceReplacementEndEvent(replacement)
-        }
+        notifyReplacementEnds(optReplacementSource)
         dependencies.playbackActor ! RadioControlProtocol.SwitchToSource(currentSource)
 
-      case RadioSourceStateService.ReportNewSelectedSource(source) =>
+      case RadioSourceStateService.ReportNewSelectedSource(source, optReplacementSource) =>
+        notifyReplacementEnds(optReplacementSource)
         dependencies.eventActor ! RadioSourceSelectedEvent(source)
 
       case RadioSourceStateService.StartReplacementSource(currentSource, replacementSource) =>
@@ -243,18 +246,19 @@ object RadioSourceStateActor:
         dependencies.playbackActor ! RadioControlProtocol.SwitchToSource(replacementSource)
 
       case RadioSourceStateService.TriggerEvaluation(evalFunc, sourceChanged) =>
-        evalFunc(dependencies.evalService, LocalDateTime.now(), ec) foreach { response =>
+        evalFunc(dependencies.evalService, LocalDateTime.now(), ec) foreach : response =>
           dependencies.context.self ! EvaluationResultArrived(response, sourceChanged)
-        }
 
       case RadioSourceStateService.TriggerReplacementSelection(replaceFunc, sourceChanged) =>
         val system = dependencies.context.system.classicSystem
-        replaceFunc(dependencies.replaceService, dependencies.evalService, system) foreach { result =>
+        replaceFunc(dependencies.replaceService, dependencies.evalService, system) foreach : result =>
           dependencies.context.self ! ReplacementResultArrived(result, sourceChanged)
-        }
 
       case RadioSourceStateService.ScheduleSourceEvaluation(delay, seqNo) =>
         val evalCommand = EvalCurrentSource(seqNo)
-        val invocation = ScheduledInvocationActor.typedInvocationCommand(delay,
-          dependencies.context.self, evalCommand)
+        val invocation = ScheduledInvocationActor.typedInvocationCommand(
+          delay,
+          dependencies.context.self,
+          evalCommand
+        )
         dependencies.scheduleActor ! invocation
