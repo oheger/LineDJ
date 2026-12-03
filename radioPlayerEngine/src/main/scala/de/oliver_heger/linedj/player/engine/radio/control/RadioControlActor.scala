@@ -257,10 +257,9 @@ object RadioControlActor:
                                  playActorFactory: PlaybackStateActor.Factory,
                                  errorActorFactory: ErrorStateActor.Factory,
                                  metaActorFactory: MetadataStateActor.Factory) =>
-    Behaviors.setup { context =>
-      val switchSourceAdapter = context.messageAdapter[RadioControlProtocol.SwitchToSource] { msg =>
+    Behaviors.setup: context =>
+      val switchSourceAdapter = context.messageAdapter[RadioControlProtocol.SwitchToSource]: msg =>
         SwitchToSource(msg.source)
-      }
 
       val enabledStateAdapter = context.messageAdapter[RadioControlProtocol.SourceEnabledStateCommand]:
         case RadioControlProtocol.DisableSource(source) =>
@@ -292,7 +291,6 @@ object RadioControlActor:
       eventManagerActor ! EventManagerActor.RegisterListener(eventListener)
 
       handle(context, sourceStateActor, playStateActor, errorStateActor, metadataStateActor, askTimeout, None)
-    }
 
   /**
     * The main message handling function of this actor.
@@ -314,7 +312,7 @@ object RadioControlActor:
                      askTimeout: Timeout,
                      optTitleInfo: Option[CurrentMetadata]): Behavior[RadioControlCommand] = Behaviors.receiveMessage:
     case InitRadioSourceConfig(config) =>
-      sourceStateActor ! RadioSourceStateActor.InitRadioSourceConfig(config)
+      sourceStateActor ! RadioSourceStateActor.RadioSourceStateCommand.InitRadioSourceConfig(config)
       Behaviors.same
 
     case InitMetadataConfig(config) =>
@@ -322,16 +320,16 @@ object RadioControlActor:
       Behaviors.same
 
     case SelectRadioSource(source) =>
-      sourceStateActor ! RadioSourceStateActor.RadioSourceSelected(source)
+      sourceStateActor ! RadioSourceStateActor.RadioSourceStateCommand.RadioSourceSelected(source)
       playStateActor ! PlaybackStateActor.SourceSelected(source)
       Behaviors.same
 
     case SourceDisabled(source) =>
-      sourceStateActor ! RadioSourceStateActor.RadioSourceDisabled(source)
+      sourceStateActor ! RadioSourceStateActor.RadioSourceStateCommand.RadioSourceDisabled(source)
       Behaviors.same
 
     case SourceEnabled(source) =>
-      sourceStateActor ! RadioSourceStateActor.RadioSourceEnabled(source)
+      sourceStateActor ! RadioSourceStateActor.RadioSourceStateCommand.RadioSourceEnabled(source)
       Behaviors.same
 
     case StartPlayback =>

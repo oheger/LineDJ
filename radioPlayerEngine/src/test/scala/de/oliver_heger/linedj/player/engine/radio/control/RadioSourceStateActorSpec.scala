@@ -22,6 +22,7 @@ import de.oliver_heger.linedj.player.engine.radio.*
 import de.oliver_heger.linedj.player.engine.radio.config.RadioSourceConfig
 import de.oliver_heger.linedj.player.engine.radio.control.EvaluateIntervalsService.EvaluateIntervalsResponse
 import de.oliver_heger.linedj.player.engine.radio.control.RadioSourceConfigTestHelper.radioSource
+import de.oliver_heger.linedj.player.engine.radio.control.RadioSourceStateService.StateAction.*
 import de.oliver_heger.linedj.player.engine.radio.control.ReplacementSourceSelectionService.ReplacementSourceSelectionResult
 import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.{any, eq as eqArg}
@@ -73,60 +74,59 @@ class RadioSourceStateActorSpec extends AnyFlatSpec with Matchers with ActorTest
     val states = testStates(2)
     val helper = new StateActorTestHelper
 
-    helper.stub((), states.head) { service =>
-        service.initSourcesConfig(config)
-      }
-      .stubReadActions(states(1))
-      .sendCommand(RadioSourceStateActor.InitRadioSourceConfig(config))
-      .expectStateUpdates(states)
+    helper.stub((), states.head): service =>
+      service.initSourcesConfig(config)
+    .stubReadActions(states(1))
+    .sendCommand(RadioSourceStateActor.RadioSourceStateCommand.InitRadioSourceConfig(config))
+    .expectStateUpdates(states)
 
   it should "set another source as current" in :
     val source = radioSource(1)
     val states = testStates(2)
     val helper = new StateActorTestHelper
 
-    helper.stub((), states.head) { service =>
-        service.setCurrentSource(source)
-      }.stubReadActions(states(1))
-      .sendCommand(RadioSourceStateActor.RadioSourceSelected(source))
-      .expectStateUpdates(states)
+    helper.stub((), states.head): service =>
+      service.setCurrentSource(source)
+    .stubReadActions(states(1))
+    .sendCommand(RadioSourceStateActor.RadioSourceStateCommand.RadioSourceSelected(source))
+    .expectStateUpdates(states)
 
   it should "set a source as disabled" in :
     val source = radioSource(11)
     val states = testStates(2)
     val helper = new StateActorTestHelper
 
-    helper.stub((), states.head) { service =>
-        service.disableSource(source)
-      }.stubReadActions(states(1))
-      .sendCommand(RadioSourceStateActor.RadioSourceDisabled(source))
-      .expectStateUpdates(states)
+    helper.stub((), states.head): service =>
+      service.disableSource(source)
+    .stubReadActions(states(1))
+    .sendCommand(RadioSourceStateActor.RadioSourceStateCommand.RadioSourceDisabled(source))
+    .expectStateUpdates(states)
 
   it should "set a source as enabled" in :
     val source = radioSource(22)
     val states = testStates(2)
     val helper = new StateActorTestHelper
 
-    helper.stub((), states.head) { service =>
-        service.enableSource(source)
-      }.stubReadActions(states(1))
-      .sendCommand(RadioSourceStateActor.RadioSourceEnabled(source))
-      .expectStateUpdates(states)
+    helper.stub((), states.head): service =>
+      service.enableSource(source)
+    .stubReadActions(states(1))
+    .sendCommand(RadioSourceStateActor.RadioSourceStateCommand.RadioSourceEnabled(source))
+    .expectStateUpdates(states)
 
   it should "handle a state action to switch to another source" in :
     val source = radioSource(2)
     val states = testStates(2)
     val helper = new StateActorTestHelper
 
-    helper.stub((), states.head) { service =>
-        service.setCurrentSource(source)
-      }.stubReadActions(states(1),
-        RadioSourceStateService.PlayCurrentSource(source, None),
-        RadioSourceStateService.ReportNewSelectedSource(source, None))
-      .sendCommand(RadioSourceStateActor.RadioSourceSelected(source))
-      .expectSwitchToSource(source)
-      .expectStateUpdates(states)
-      .checkEvent { time => RadioSourceSelectedEvent(source, time) }
+    helper.stub((), states.head): service =>
+      service.setCurrentSource(source)
+    .stubReadActions(states(1),
+      PlayCurrentSource(source, None),
+      ReportNewSelectedSource(source, None))
+    .sendCommand(RadioSourceStateActor.RadioSourceStateCommand.RadioSourceSelected(source))
+    .expectSwitchToSource(source)
+    .expectStateUpdates(states)
+    .checkEvent(time => RadioSourceSelectedEvent(source, time))
 
   it should "handle a state action to switch to another source if a replacement source ends" in :
     val source = radioSource(3)
@@ -134,13 +134,13 @@ class RadioSourceStateActorSpec extends AnyFlatSpec with Matchers with ActorTest
     val states = testStates(2)
     val helper = new StateActorTestHelper
 
-    helper.stub((), states.head) { service =>
-        service.setCurrentSource(source)
-      }.stubReadActions(states(1), RadioSourceStateService.PlayCurrentSource(source, Some(replacementSource)))
-      .sendCommand(RadioSourceStateActor.RadioSourceSelected(source))
-      .expectSwitchToSource(source)
-      .expectStateUpdates(states)
-      .checkEvent { time => RadioSourceReplacementEndEvent(replacementSource, time) }
+    helper.stub((), states.head): service =>
+      service.setCurrentSource(source)
+    .stubReadActions(states(1), PlayCurrentSource(source, Some(replacementSource)))
+    .sendCommand(RadioSourceStateActor.RadioSourceStateCommand.RadioSourceSelected(source))
+    .expectSwitchToSource(source)
+    .expectStateUpdates(states)
+    .checkEvent(time => RadioSourceReplacementEndEvent(replacementSource, time))
 
   it should "handle a state action to select another source if a replacement source is active" in :
     val source = radioSource(2)
@@ -152,10 +152,10 @@ class RadioSourceStateActorSpec extends AnyFlatSpec with Matchers with ActorTest
       service.setCurrentSource(source)
     .stubReadActions(
       states(1),
-      RadioSourceStateService.PlayCurrentSource(source, None),
-      RadioSourceStateService.ReportNewSelectedSource(source, Some(replacementSource))
+      PlayCurrentSource(source, None),
+      ReportNewSelectedSource(source, Some(replacementSource))
     )
-    .sendCommand(RadioSourceStateActor.RadioSourceSelected(source))
+    .sendCommand(RadioSourceStateActor.RadioSourceStateCommand.RadioSourceSelected(source))
     .expectSwitchToSource(source)
     .expectStateUpdates(states)
     .checkEvent(time => RadioSourceReplacementEndEvent(replacementSource, time))
@@ -168,13 +168,13 @@ class RadioSourceStateActorSpec extends AnyFlatSpec with Matchers with ActorTest
     val states = testStates(2)
     val helper = new StateActorTestHelper
 
-    helper.stub((), states.head) { service =>
-        service.setCurrentSource(currentSource)
-      }.stubReadActions(states(1), RadioSourceStateService.StartReplacementSource(currentSource, replacementSource))
-      .sendCommand(RadioSourceStateActor.RadioSourceSelected(currentSource))
-      .expectSwitchToSource(replacementSource)
-      .expectStateUpdates(states)
-      .checkEvent { time => RadioSourceReplacementStartEvent(currentSource, replacementSource, time) }
+    helper.stub((), states.head): service =>
+      service.setCurrentSource(currentSource)
+    .stubReadActions(states(1), StartReplacementSource(currentSource, replacementSource))
+    .sendCommand(RadioSourceStateActor.RadioSourceStateCommand.RadioSourceSelected(currentSource))
+    .expectSwitchToSource(replacementSource)
+    .expectStateUpdates(states)
+    .checkEvent(time => RadioSourceReplacementStartEvent(currentSource, replacementSource, time))
 
   /**
     * Tests whether a state action to trigger an evaluation is correctly
@@ -188,16 +188,15 @@ class RadioSourceStateActorSpec extends AnyFlatSpec with Matchers with ActorTest
     val evalResult = mock[EvaluateIntervalsResponse]
     val helper = new StateActorTestHelper
 
-    helper.stub((), states.head) { service =>
-        service.setCurrentSource(source)
-      }
-      .stub((), states(2)) { service =>
-        service.evaluationResultArrived(eqArg(evalResult), any(), eqArg(sourceChanged))
-      }.stubMultiReadActions(states(1), states(3),
-        RadioSourceStateService.TriggerEvaluation(helper.evalFunc(evalResult), sourceChanged))
-      .sendCommand(RadioSourceStateActor.RadioSourceSelected(source))
-      .expectStateUpdates(states)
-      .checkTimeOfEvaluationResult()
+    helper.stub((), states.head): service =>
+      service.setCurrentSource(source)
+    .stub((), states(2)): service =>
+      service.evaluationResultArrived(eqArg(evalResult), any(), eqArg(sourceChanged))
+    .stubMultiReadActions(states(1), states(3),
+      TriggerEvaluation(helper.evalFunc(evalResult), sourceChanged))
+    .sendCommand(RadioSourceStateActor.RadioSourceStateCommand.RadioSourceSelected(source))
+    .expectStateUpdates(states)
+    .checkTimeOfEvaluationResult()
 
   it should "handle a state action to start an evaluation" in :
     checkEvaluationStateAction(sourceChanged = false)
@@ -217,16 +216,15 @@ class RadioSourceStateActorSpec extends AnyFlatSpec with Matchers with ActorTest
     val replaceResult = mock[ReplacementSourceSelectionResult]
     val helper = new StateActorTestHelper
 
-    helper.stub((), states.head) { service =>
-        service.setCurrentSource(source)
-      }
-      .stub((), states(2)) { service =>
-        service.replacementResultArrived(eqArg(replaceResult), any(), eqArg(sourceChanged))
-      }.stubMultiReadActions(states(1), states(3),
-        RadioSourceStateService.TriggerReplacementSelection(helper.replaceFunc(replaceResult), sourceChanged))
-      .sendCommand(RadioSourceStateActor.RadioSourceSelected(source))
-      .expectStateUpdates(states)
-      .checkTimeOfReplacementResult()
+    helper.stub((), states.head): service =>
+      service.setCurrentSource(source)
+    .stub((), states(2)): service =>
+      service.replacementResultArrived(eqArg(replaceResult), any(), eqArg(sourceChanged))
+    .stubMultiReadActions(states(1), states(3),
+      TriggerReplacementSelection(helper.replaceFunc(replaceResult), sourceChanged))
+    .sendCommand(RadioSourceStateActor.RadioSourceStateCommand.RadioSourceSelected(source))
+    .expectStateUpdates(states)
+    .checkTimeOfReplacementResult()
 
   it should "handle a state action to search a replacement source" in :
     checkReplacementStateAction(sourceChanged = false)
@@ -240,15 +238,15 @@ class RadioSourceStateActorSpec extends AnyFlatSpec with Matchers with ActorTest
     val states = testStates(4)
     val helper = new StateActorTestHelper
 
-    helper.stub((), states.head) { service =>
-        service.setCurrentSource(source)
-      }.stub((), states(2)) { service =>
-        service.evaluateCurrentSource(SeqNo)
-      }.stubMultiReadActions(states(1), states(3),
-        RadioSourceStateService.ScheduleSourceEvaluation(SourceCheckDelay, SeqNo))
-      .sendCommand(RadioSourceStateActor.RadioSourceSelected(source))
-      .handleScheduledInvocation()
-      .expectStateUpdates(states)
+    helper.stub((), states.head): service =>
+      service.setCurrentSource(source)
+    .stub((), states(2)): service =>
+      service.evaluateCurrentSource(SeqNo)
+    .stubMultiReadActions(states(1), states(3),
+      ScheduleSourceEvaluation(SourceCheckDelay, SeqNo))
+    .sendCommand(RadioSourceStateActor.RadioSourceStateCommand.RadioSourceSelected(source))
+    .handleScheduledInvocation()
+    .expectStateUpdates(states)
 
   /**
     * A test helper class managing an actor under test and its dependencies.
@@ -297,7 +295,8 @@ class RadioSourceStateActorSpec extends AnyFlatSpec with Matchers with ActorTest
       */
     def stubReadActions(state: RadioSourceStateService.RadioSourceState,
                         actions: RadioSourceStateService.StateAction*): StateActorTestHelper =
-      stub(actions.toList, state) { service => service.readActions() }
+      stub(actions.toList, state): service =>
+        service.readActions()
 
     /**
       * Stubs the mock state service to expect two ''readActions()''
@@ -359,12 +358,11 @@ class RadioSourceStateActorSpec extends AnyFlatSpec with Matchers with ActorTest
       * @param result the result to return
       * @return the corresponding evaluation function
       */
-    def evalFunc(result: EvaluateIntervalsResponse): RadioSourceStateService.EvalFunc = (service, time, ec) => {
+    def evalFunc(result: EvaluateIntervalsResponse): RadioSourceStateService.EvalFunc = (service, time, ec) =>
       service should be(evalService)
       ec should be(testKit.system.executionContext)
       assertCurrentTime(time)
       Future.successful(result)
-    }
 
     /**
       * Checks whether the time provided for the arrival of an evaluation
@@ -373,9 +371,8 @@ class RadioSourceStateActorSpec extends AnyFlatSpec with Matchers with ActorTest
       * @return this test helper
       */
     def checkTimeOfEvaluationResult(): StateActorTestHelper =
-      checkTimeOfResult { (service, captor) =>
+      checkTimeOfResult: (service, captor) =>
         verify(service).evaluationResultArrived(any(), captor.capture(), any())
-      }
 
     /**
       * Returns a [[RadioSourceStateService.ReplaceFunc]] that checks the
@@ -385,12 +382,11 @@ class RadioSourceStateActorSpec extends AnyFlatSpec with Matchers with ActorTest
       * @return the corresponding replace function
       */
     def replaceFunc(result: ReplacementSourceSelectionResult): RadioSourceStateService.ReplaceFunc =
-      (replSvc, evalSvc, system) => {
+      (replSvc, evalSvc, system) =>
         replSvc should be(replaceService)
         evalSvc should be(evalService)
         system should not be null
         Future.successful(result)
-      }
 
     /**
       * Checks whether the time provided for the arrival of a replacement
@@ -399,9 +395,8 @@ class RadioSourceStateActorSpec extends AnyFlatSpec with Matchers with ActorTest
       * @return this test helper
       */
     def checkTimeOfReplacementResult(): StateActorTestHelper =
-      checkTimeOfResult { (service, captor) =>
+      checkTimeOfResult: (service, captor) =>
         verify(service).replacementResultArrived(any(), captor.capture(), any())
-      }
 
     /**
       * Expects that a request was sent to the scheduled invocation actor.
@@ -427,10 +422,9 @@ class RadioSourceStateActorSpec extends AnyFlatSpec with Matchers with ActorTest
       */
     private def checkTimeOfResult(captureFunc: (RadioSourceStateService, ArgumentCaptor[LocalDateTime]) => Unit):
     StateActorTestHelper =
-      val currentTime = capture { service =>
+      val currentTime = capture: service =>
         val captor = ArgumentCaptor.forClass(classOf[LocalDateTime])
         captureFunc(service, captor)
         captor
-      }
       assertCurrentTime(currentTime)
       this

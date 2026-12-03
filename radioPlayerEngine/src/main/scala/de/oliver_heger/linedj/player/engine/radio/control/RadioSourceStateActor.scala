@@ -20,6 +20,7 @@ import de.oliver_heger.linedj.player.engine.actors.ScheduledInvocationActor
 import de.oliver_heger.linedj.player.engine.actors.ScheduledInvocationActor.ScheduledInvocationCommand
 import de.oliver_heger.linedj.player.engine.radio._
 import de.oliver_heger.linedj.player.engine.radio.config.RadioSourceConfig
+import de.oliver_heger.linedj.player.engine.radio.control.RadioSourceStateService.StateAction.*
 import org.apache.pekko.actor.typed.scaladsl.{ActorContext, Behaviors}
 import org.apache.pekko.actor.typed.{ActorRef, Behavior}
 
@@ -38,70 +39,72 @@ import scala.concurrent.ExecutionContext
   */
 object RadioSourceStateActor:
   /**
-    * The base trait of the command hierarchy supported by this actor.
+    * An enumeration defining the commands supported by this actor.
     */
-  sealed trait RadioSourceStateCommand
+  enum RadioSourceStateCommand:
+    /**
+      * A command that initializes or updates the configuration of the radio
+      * sources available.
+      *
+      * @param config the new configuration of radio sources
+      */
+    case InitRadioSourceConfig(config: RadioSourceConfig)
 
-  /**
-    * A command that initializes or updates the configuration of the radio
-    * sources available.
-    *
-    * @param config the new configuration of radio sources
-    */
-  case class InitRadioSourceConfig(config: RadioSourceConfig) extends RadioSourceStateCommand
+    /**
+      * A command that indicates that the user has selected another radio source
+      * to be played.
+      *
+      * @param radioSource the new current radio source
+      */
+    case RadioSourceSelected(radioSource: RadioSource)
 
-  /**
-    * A command that indicates that the user has selected another radio source
-    * to be played.
-    *
-    * @param radioSource the new current radio source
-    */
-  case class RadioSourceSelected(radioSource: RadioSource) extends RadioSourceStateCommand
+    /**
+      * A command that indicates that a specific radio source is now disabled.
+      * This means that it won't be played (as the current or a replacement
+      * source) as long as it remains in this state.
+      *
+      * @param radioSource the disabled radio source
+      */
+    case RadioSourceDisabled(radioSource: RadioSource)
 
-  /**
-    * A command that indicates that a specific radio source is now disabled.
-    * This means that it won't be played (as the current or a replacement
-    * source) as long as it remains in this state.
-    *
-    * @param radioSource the disabled radio source
-    */
-  case class RadioSourceDisabled(radioSource: RadioSource) extends RadioSourceStateCommand
+    /**
+      * A command that indicates that a specific radio is no longer disabled.
+      *
+      * @param radioSource the affected radio source
+      */
+    case RadioSourceEnabled(radioSource: RadioSource)
 
-  /**
-    * A command that indicates that a specific radio is no longer disabled.
-    *
-    * @param radioSource the affected radio source
-    */
-  case class RadioSourceEnabled(radioSource: RadioSource) extends RadioSourceStateCommand
+    /**
+      * An internal command this actor pipes to itself when the result of a
+      * source evaluation becomes available.
+      *
+      * @param result        the evaluation response
+      * @param sourceChanged flag whether the source was changed
+      */
+    private[RadioSourceStateActor] case EvaluationResultArrived(
+      result: EvaluateIntervalsService.EvaluateIntervalsResponse,
+      sourceChanged: Boolean)
 
-  /**
-    * An internal command this actor pipes to itself when the result of a
-    * source evaluation becomes available.
-    *
-    * @param result        the evaluation response
-    * @param sourceChanged flag whether the source was changed
-    */
-  private case class EvaluationResultArrived(result: EvaluateIntervalsService.EvaluateIntervalsResponse,
-                                             sourceChanged: Boolean) extends RadioSourceStateCommand
+    /**
+      * An internal command this actor pipes to itself when the result of a
+      * replacement source selection request becomes available.
+      *
+      * @param result        the replacement result
+      * @param sourceChanged flag whether the source was changed
+      */
+    private[RadioSourceStateActor] case ReplacementResultArrived(
+      result: ReplacementSourceSelectionService.ReplacementSourceSelectionResult,
+      sourceChanged: Boolean)
 
-  /**
-    * An internal command this actor pipes to itself when the result of a
-    * replacement source selection request becomes available.
-    *
-    * @param result        the replacement result
-    * @param sourceChanged flag whether the source was changed
-    */
-  private case class ReplacementResultArrived(result:
-                                              ReplacementSourceSelectionService.ReplacementSourceSelectionResult,
-                                              sourceChanged: Boolean) extends RadioSourceStateCommand
+    /**
+      * An internal command this actor receives from the scheduled invocation
+      * actor when it is time to re-evaluate the current source.
+      *
+      * @param seqNo the sequence number
+      */
+    private[RadioSourceStateActor] case EvalCurrentSource(seqNo: Int)
 
-  /**
-    * An internal command this actor receives from the scheduled invocation
-    * actor when it is time to re-evaluate the current source.
-    *
-    * @param seqNo the sequence number
-    */
-  private case class EvalCurrentSource(seqNo: Int) extends RadioSourceStateCommand
+  import RadioSourceStateCommand.*
 
   /**
     * An internal data class collecting the complex dependencies of this actor.
@@ -157,11 +160,10 @@ object RadioSourceStateActor:
                                  scheduleActor: ActorRef[ScheduledInvocationCommand],
                                  playbackActor: ActorRef[RadioControlProtocol.SwitchToSource],
                                  eventActor: ActorRef[RadioEvent]) =>
-    Behaviors.setup[RadioSourceStateCommand] { context =>
+    Behaviors.setup[RadioSourceStateCommand]: context =>
       val dependencies = Dependencies(context, stateService, evalService, replaceService,
         scheduleActor, playbackActor, eventActor)
       handle(dependencies, RadioSourceStateServiceImpl.InitialState)
-    }
 
   /**
     * The main message handling function of this actor.
@@ -233,28 +235,28 @@ object RadioSourceStateActor:
         dependencies.eventActor ! RadioSourceReplacementEndEvent(replacement)
 
     action match
-      case RadioSourceStateService.PlayCurrentSource(currentSource, optReplacementSource) =>
+      case PlayCurrentSource(currentSource, optReplacementSource) =>
         notifyReplacementEnds(optReplacementSource)
         dependencies.playbackActor ! RadioControlProtocol.SwitchToSource(currentSource)
 
-      case RadioSourceStateService.ReportNewSelectedSource(source, optReplacementSource) =>
+      case ReportNewSelectedSource(source, optReplacementSource) =>
         notifyReplacementEnds(optReplacementSource)
         dependencies.eventActor ! RadioSourceSelectedEvent(source)
 
-      case RadioSourceStateService.StartReplacementSource(currentSource, replacementSource) =>
+      case StartReplacementSource(currentSource, replacementSource) =>
         dependencies.eventActor ! RadioSourceReplacementStartEvent(currentSource, replacementSource)
         dependencies.playbackActor ! RadioControlProtocol.SwitchToSource(replacementSource)
 
-      case RadioSourceStateService.TriggerEvaluation(evalFunc, sourceChanged) =>
+      case TriggerEvaluation(evalFunc, sourceChanged) =>
         evalFunc(dependencies.evalService, LocalDateTime.now(), ec) foreach : response =>
           dependencies.context.self ! EvaluationResultArrived(response, sourceChanged)
 
-      case RadioSourceStateService.TriggerReplacementSelection(replaceFunc, sourceChanged) =>
+      case TriggerReplacementSelection(replaceFunc, sourceChanged) =>
         val system = dependencies.context.system.classicSystem
         replaceFunc(dependencies.replaceService, dependencies.evalService, system) foreach : result =>
           dependencies.context.self ! ReplacementResultArrived(result, sourceChanged)
 
-      case RadioSourceStateService.ScheduleSourceEvaluation(delay, seqNo) =>
+      case ScheduleSourceEvaluation(delay, seqNo) =>
         val evalCommand = EvalCurrentSource(seqNo)
         val invocation = ScheduledInvocationActor.typedInvocationCommand(
           delay,

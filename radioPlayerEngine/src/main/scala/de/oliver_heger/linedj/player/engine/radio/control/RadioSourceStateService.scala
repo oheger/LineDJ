@@ -22,6 +22,7 @@ import de.oliver_heger.linedj.player.engine.radio.RadioSource
 import de.oliver_heger.linedj.player.engine.radio.config.{RadioPlayerConfig, RadioSourceConfig}
 import de.oliver_heger.linedj.player.engine.radio.control.EvaluateIntervalsService.EvaluateIntervalsResponse
 import de.oliver_heger.linedj.player.engine.radio.control.RadioSourceStateService.*
+import de.oliver_heger.linedj.player.engine.radio.control.RadioSourceStateService.StateAction.*
 import de.oliver_heger.linedj.player.engine.radio.control.ReplacementSourceSelectionService.ReplacementSourceSelectionResult
 import org.apache.pekko.actor.ActorSystem
 import scalaz.State
@@ -34,30 +35,12 @@ import scala.concurrent.{ExecutionContext, Future}
 
 object RadioSourceStateService:
   /**
-    * A trait describing an action that needs to be performed after an update
-    * of the radio sources state. Concrete implementations describe how the
-    * radio player engine needs to be updated to match the new state.
-    */
-  sealed trait StateAction
-
-  /**
     * Type alias for a function that invokes the [[EvaluateIntervalsService]]
     * to do an evaluation of a specific radio source. The function expects a
     * service reference and the current time. It returns the ''Future'' with
     * the response of the service.
     */
   type EvalFunc = (EvaluateIntervalsService, LocalDateTime, ExecutionContext) => Future[EvaluateIntervalsResponse]
-
-  /**
-    * A specific [[StateAction]] to trigger the evaluation of a specific radio
-    * source. The provided [[EvalFunc]] has to be invoked, and the state
-    * service has to be triggered again when the response becomes available.
-    *
-    * @param evalFunc      the evaluation function to be invoked
-    * @param sourceChanged flag whether the evaluation is caused by a change of
-    *                      the current source
-    */
-  case class TriggerEvaluation(evalFunc: EvalFunc, sourceChanged: Boolean) extends StateAction
 
   /**
     * Type alias for a function that invokes the
@@ -70,63 +53,79 @@ object RadioSourceStateService:
     Future[ReplacementSourceSelectionResult]
 
   /**
-    * A specific [[StateAction]] to trigger the selection of a replacement
-    * source. Analogously to [[TriggerEvaluation]], the provided function has
-    * to be invoked, and the result has to be passed to the state service when
-    * it becomes available.
-    *
-    * @param replaceFunc   the replacement function to be invoked
-    * @param sourceChanged flag whether the evaluation is caused by a change of
-    *                      the current source
+    * An enumeration describing actions that need to be performed after an
+    * update of the radio sources state. The values describe how the radio
+    * player engine needs to be updated to match the new state.
     */
-  case class TriggerReplacementSelection(replaceFunc: ReplaceFunc, sourceChanged: Boolean) extends StateAction
+  enum StateAction:
+    /**
+      * An action to trigger the evaluation of a specific radio source. The
+      * provided [[EvalFunc]] has to be invoked, and the state service has to
+      * be triggered again when the response becomes available.
+      *
+      * @param evalFunc      the evaluation function to be invoked
+      * @param sourceChanged flag whether the evaluation is caused by a change of
+      *                      the current source
+      */
+    case TriggerEvaluation(evalFunc: EvalFunc, sourceChanged: Boolean)
 
-  /**
-    * A specific [[StateAction]] to trigger a (re-)evaluation of the current
-    * radio source after a delay. This action is typically generated when there
-    * is a change in the currently played source (which may be a replacement).
-    * Based on the last evaluation, it can be decided how long this source can
-    * be played. Then another evaluation has to be done.
-    *
-    * @param delay the delay until the next evaluation is due
-    * @param seqNo the sequence number
-    */
-  case class ScheduleSourceEvaluation(delay: FiniteDuration, seqNo: Int) extends StateAction
+    /**
+      * An action to trigger the selection of a replacement source.
+      * Analogously to [[TriggerEvaluation]], the provided function has to be
+      * invoked, and the result has to be passed to the state service when it
+      * becomes available.
+      *
+      * @param replaceFunc   the replacement function to be invoked
+      * @param sourceChanged flag whether the evaluation is caused by a change of
+      *                      the current source
+      */
+    case TriggerReplacementSelection(replaceFunc: ReplaceFunc, sourceChanged: Boolean)
 
-  /**
-    * A specific [[StateAction]] that indicates that playback should switch
-    * to a new current source. This action is triggered when the user selects
-    * a new source or when playback switches back from a replacement source to
-    * the actually selected source. In the latter case, the replacement source
-    * is provided.
-    *
-    * @param currentSource        the selected current source
-    * @param optReplacementSource the optional replacement source
-    */
-  case class PlayCurrentSource(currentSource: RadioSource,
-                               optReplacementSource: Option[RadioSource]) extends StateAction
+    /**
+      * An action to trigger a (re-)evaluation of the current radio source
+      * after a delay. This action is typically generated when there is a
+      * change in the currently played source (which may be a replacement).
+      * Based on the last evaluation, it can be decided how long this source can
+      * be played. Then another evaluation has to be done.
+      *
+      * @param delay the delay until the next evaluation is due
+      * @param seqNo the sequence number
+      */
+    case ScheduleSourceEvaluation(delay: FiniteDuration, seqNo: Int)
 
-  /**
-    * A specific [[StateAction]] that indicates that playback should switch
-    * from the selected source to the given replacement source.
-    *
-    * @param currentSource     the selected current source
-    * @param replacementSource the replacement source
-    */
-  case class StartReplacementSource(currentSource: RadioSource,
-                                    replacementSource: RadioSource) extends StateAction
+    /**
+      * An action that indicates that playback should switch to a new current
+      * source. This action is triggered when the user selects a new source or
+      * when playback switches back from a replacement source to the actually
+      * selected source. In the latter case, the replacement source is provided.
+      *
+      * @param currentSource        the selected current source
+      * @param optReplacementSource the optional replacement source
+      */
+    case PlayCurrentSource(currentSource: RadioSource,
+                           optReplacementSource: Option[RadioSource])
 
-  /**
-    * A specific [[StateAction]] that indicates a change of the selected radio
-    * source. If a replacement source is currently active, it ends, as now a
-    * connection to the new source is established. This change needs to be
-    * propagated as an event.
-    *
-    * @param selectedSource the new selected radio source
-    * @param optReplacementSource the optional replacement source
-    */
-  case class ReportNewSelectedSource(selectedSource: RadioSource,
-                                     optReplacementSource: Option[RadioSource]) extends StateAction
+    /**
+      * An action that indicates that playback should switch from the selected
+      * source to the given replacement source.
+      *
+      * @param currentSource     the selected current source
+      * @param replacementSource the replacement source
+      */
+    case StartReplacementSource(currentSource: RadioSource,
+                                replacementSource: RadioSource)
+
+    /**
+      * An action that indicates a change of the selected radio source. If a
+      * replacement source is currently active, it ends, as now a connection to
+      * the new source is established. This change needs to be propagated as an
+      * event.
+      *
+      * @param selectedSource       the new selected radio source
+      * @param optReplacementSource the optional replacement source
+      */
+    case ReportNewSelectedSource(selectedSource: RadioSource,
+                                 optReplacementSource: Option[RadioSource])
 
   /**
     * A data class representing the current state of radio sources.
@@ -294,10 +293,9 @@ object RadioSourceStateServiceImpl:
   private def addTriggerEvaluationAction(state: RadioSourceState,
                                          sourcesConfig: RadioSourceConfig,
                                          radioConfig: RadioPlayerConfig): List[RadioSourceStateService.StateAction] =
-    addActionForSource(state) { source =>
+    addActionForSource(state): source =>
       val evalFunc = checkSourceEvalFunc(source, state, sourcesConfig, radioConfig, state.seqNo)
       TriggerEvaluation(evalFunc, sourceChanged = false)
-    }
 
   /**
     * Returns an [[EvalFunc]] that tests the given radio source. The function
@@ -337,9 +335,9 @@ object RadioSourceStateServiceImpl:
                                         nextCheckDelay: FiniteDuration,
                                         sourceChanged: Boolean): RadioSourceState =
     val (actions, nextSeq) = if sourceChanged || state.replacementSource.isDefined then
-      (addActionForSource(state) {
-        PlayCurrentSource(_, state.replacementSource)
-      }, state.seqNo + 1)
+      val nextActions = addActionForSource(state): source =>
+        PlayCurrentSource(source, state.replacementSource)
+      (nextActions, state.seqNo + 1)
     else
       (state.actions, state.seqNo)
     state.copy(actions = createScheduledEvaluation(config, nextCheckDelay, nextSeq) :: actions,
@@ -356,9 +354,9 @@ object RadioSourceStateServiceImpl:
     */
   private def addActionForSource(state: RadioSourceState)(action: RadioSource => RadioSourceStateService.StateAction):
   List[RadioSourceStateService.StateAction] =
-    state.currentSource map { source =>
-      action(source) :: state.actions
-    } getOrElse state.actions
+    state.currentSource match
+      case Some(source) => action(source) :: state.actions
+      case None => state.actions
 
   /**
     * Creates a [[ScheduleSourceEvaluation]] object from the given parameters
@@ -382,7 +380,7 @@ class RadioSourceStateServiceImpl(val config: RadioPlayerConfig) extends RadioSo
 
   import RadioSourceStateServiceImpl.*
 
-  override def initSourcesConfig(sourcesConfig: RadioSourceConfig): StateUpdate[Unit] = modify { s =>
+  override def initSourcesConfig(sourcesConfig: RadioSourceConfig): StateUpdate[Unit] = modify: s =>
     val rankedSources = sourcesConfig.sources.groupBy(sourcesConfig.ranking)
     val nextActions = addTriggerEvaluationAction(s, sourcesConfig, config)
 
@@ -390,17 +388,15 @@ class RadioSourceStateServiceImpl(val config: RadioPlayerConfig) extends RadioSo
       rankedSources = TreeMap(rankedSources.toIndexedSeq: _*)(RankingOrdering),
       actions = nextActions,
       seqNo = s.seqNo + 1)
-  }
 
-  override def evaluateCurrentSource(seqNo: Int): StateUpdate[Unit] = modify { s =>
+  override def evaluateCurrentSource(seqNo: Int): StateUpdate[Unit] = modify: s =>
     if seqNo == s.seqNo then
       s.copy(actions = addTriggerEvaluationAction(s, s.sourcesConfig, config))
     else s
-  }
 
   override def evaluationResultArrived(response: EvaluateIntervalsResponse,
                                        refTime: LocalDateTime,
-                                       sourceChanged: Boolean): StateUpdate[Unit] = modify { s =>
+                                       sourceChanged: Boolean): StateUpdate[Unit] = modify: s =>
     if response.seqNo == s.seqNo then
       response.result match
         case Before(start) =>
@@ -408,22 +404,20 @@ class RadioSourceStateServiceImpl(val config: RadioPlayerConfig) extends RadioSo
           updateCurrentSourceActive(config, s, delay, sourceChanged)
 
         case Inside(_, until) =>
-          val nextActions = addActionForSource(s) { source =>
+          val nextActions = addActionForSource(s): source =>
             val replaceFunc: ReplaceFunc = (replaceService, evalService, system) =>
               replaceService.selectReplacementSource(s.sourcesConfig, s.rankedSources, s.disabledSources + source,
                 until.value, s.seqNo, evalService)(system)
             TriggerReplacementSelection(replaceFunc, sourceChanged)
-          }
           s.copy(actions = nextActions)
 
         case _ =>
           updateCurrentSourceActive(config, s, config.maximumEvalDelay, sourceChanged)
     else s
-  }
 
   override def replacementResultArrived(result: ReplacementSourceSelectionResult,
                                         refTime: LocalDateTime,
-                                        sourceChanged: Boolean): StateUpdate[Unit] = modify { s =>
+                                        sourceChanged: Boolean): StateUpdate[Unit] = modify: s =>
     if result.seqNo == s.seqNo then
       val nextSeq = s.seqNo + 1
       result.selectedSource match
@@ -436,15 +430,16 @@ class RadioSourceStateServiceImpl(val config: RadioPlayerConfig) extends RadioSo
             actions = createScheduledEvaluation(config, delay, nextSeq) :: actions)
 
         case None =>
-          val nextActionsWithPlay = if sourceChanged then addActionForSource(s) { source =>
-            PlayCurrentSource(source, s.replacementSource)
-          } else s.actions
+          val nextActionsWithPlay =
+            if sourceChanged then
+              addActionForSource(s): source =>
+                PlayCurrentSource(source, s.replacementSource)
+            else s.actions
           val nextActions = ScheduleSourceEvaluation(config.retryFailedReplacement, nextSeq) :: nextActionsWithPlay
           s.copy(actions = nextActions, replacementSource = None, seqNo = nextSeq)
     else s
-  }
 
-  override def setCurrentSource(source: RadioSource): StateUpdate[Unit] = modify : s =>
+  override def setCurrentSource(source: RadioSource): StateUpdate[Unit] = modify: s =>
     val nextSeq = s.seqNo + 1
     val evalFunc = checkSourceEvalFunc(source, s, s.sourcesConfig, config, nextSeq)
     val sourceChanged = !s.currentSource.contains(source)
@@ -460,24 +455,21 @@ class RadioSourceStateServiceImpl(val config: RadioPlayerConfig) extends RadioSo
       seqNo = nextSeq,
       actions = nextActions)
 
-  override def disableSource(source: RadioSource): StateUpdate[Unit] = modify { s =>
+  override def disableSource(source: RadioSource): StateUpdate[Unit] = modify: s =>
     val stateWithDisabledSource = s.copy(disabledSources = s.disabledSources + source, seqNo = s.seqNo + 1)
     if s.currentSource.contains(source) || s.replacementSource.contains(source) then
       val nextActions = addTriggerEvaluationAction(stateWithDisabledSource, s.sourcesConfig, config)
       stateWithDisabledSource.copy(actions = nextActions)
     else stateWithDisabledSource
-  }
 
-  override def enableSource(source: RadioSource): StateUpdate[Unit] = modify { s =>
+  override def enableSource(source: RadioSource): StateUpdate[Unit] = modify: s =>
     val stateWithEnabledSource = s.copy(disabledSources = s.disabledSources - source, seqNo = s.seqNo + 1)
-    if s.currentSource.contains(source) || s.replacementSource.exists { replacement =>
+    val replacementHasLowerRanking = s.replacementSource.exists: replacement =>
       s.sourcesConfig.ranking(source) > s.sourcesConfig.ranking(replacement)
-    } then
+    if s.currentSource.contains(source) || replacementHasLowerRanking then
       val nextActions = addTriggerEvaluationAction(stateWithEnabledSource, s.sourcesConfig, config)
       stateWithEnabledSource.copy(actions = nextActions)
     else stateWithEnabledSource
-  }
 
-  override def readActions(): StateUpdate[List[StateAction]] = State { s =>
+  override def readActions(): StateUpdate[List[StateAction]] = State.apply: s =>
     (s.copy(actions = List.empty), s.actions.reverse)
-  }

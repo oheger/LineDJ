@@ -26,6 +26,7 @@ import de.oliver_heger.linedj.player.engine.radio.config.{RadioPlayerConfig, Rad
 import de.oliver_heger.linedj.player.engine.radio.control.EvaluateIntervalsService.EvaluateIntervalsResponse
 import de.oliver_heger.linedj.player.engine.radio.control.RadioSourceConfigTestHelper.radioSource
 import de.oliver_heger.linedj.player.engine.radio.control.RadioSourceStateService.*
+import de.oliver_heger.linedj.player.engine.radio.control.RadioSourceStateService.StateAction.*
 import de.oliver_heger.linedj.player.engine.radio.control.ReplacementSourceSelectionService.{ReplacementSourceSelectionResult, SelectedReplacementSource}
 import org.apache.pekko.actor.ActorSystem
 import org.mockito.Mockito.*
@@ -67,6 +68,16 @@ object RadioSourceStateServiceSpec:
                           oldState: RadioSourceState = RadioSourceStateServiceImpl.InitialState): RadioSourceState =
     val (next, _) = updateState(s, oldState)
     next
+
+  /**
+    * Creates an arbitrary state action that can be used as an existing action
+    * in a state. Using a real enum value avoids having to mock the enum type.
+    *
+    * @param idx an index to create distinguishable actions
+    * @return the state action
+    */
+  private def testStateAction(idx: Int): RadioSourceStateService.StateAction =
+    PlayCurrentSource(radioSource(1000 + idx), None)
 
   /**
     * Creates the test configuration for the radio player.
@@ -200,7 +211,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
                                          expectedActions: List[RadioSourceStateService.StateAction],
                                          seqDelta: Int = 0): Unit =
     val SeqNo = 29
-    val ExistingAction = mock[RadioSourceStateService.StateAction]
+    val ExistingAction = testStateAction(1)
     val refTime = LocalDateTime.of(2023, Month.JANUARY, 23, 22, 8, 11)
     val evalResult = After(_ => refTime)
     val evalResponse = EvaluateIntervalsResponse(evalResult, SeqNo)
@@ -220,7 +231,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
     checkAfterEvaluationResult(sourceChanged = false, Nil)
 
   it should "handle an evaluation result of type After for a changed source" in :
-    val playAction = RadioSourceStateService.PlayCurrentSource(radioSource(1), None)
+    val playAction = PlayCurrentSource(radioSource(1), None)
     checkAfterEvaluationResult(sourceChanged = true, List(playAction), seqDelta = 1)
 
   /**
@@ -234,7 +245,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
                                           expectedActions: List[RadioSourceStateService.StateAction],
                                           seqDelta: Int = 0): Unit =
     val SeqNo = 33
-    val ExistingAction = mock[RadioSourceStateService.StateAction]
+    val ExistingAction = testStateAction(1)
     val refTime = LocalDateTime.of(2023, Month.JANUARY, 23, 22, 8, 11)
     val beforeTime = refTime.plusMinutes(10)
     val evalResult = Before(new LazyDate(beforeTime))
@@ -255,12 +266,12 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
     checkBeforeEvaluationResult(sourceChanged = false, Nil)
 
   it should "handle an evaluation result of type Before for a changed source" in :
-    val playAction = RadioSourceStateService.PlayCurrentSource(radioSource(1), None)
+    val playAction = PlayCurrentSource(radioSource(1), None)
     checkBeforeEvaluationResult(sourceChanged = true, List(playAction), seqDelta = 1)
 
   it should "handle an evaluation result of type Before with a date in the far future" in :
     val SeqNo = 33
-    val ExistingAction = mock[RadioSourceStateService.StateAction]
+    val ExistingAction = testStateAction(1)
     val refTime = LocalDateTime.of(2023, Month.MARCH, 11, 21, 9, 12)
     val beforeTime = LocalDateTime.of(3089, Month.OCTOBER, 31, 19, 30, 58)
     val evalResult = Before(new LazyDate(beforeTime))
@@ -277,7 +288,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
 
   it should "limit the delay for the next evaluation to the configured maximum" in :
     val SeqNo = 33
-    val ExistingAction = mock[RadioSourceStateService.StateAction]
+    val ExistingAction = testStateAction(1)
     val refTime = LocalDateTime.of(2023, Month.JANUARY, 23, 22, 8, 11)
     val beforeTime = refTime.plusMinutes(TestConfig.maximumEvalDelay.toMinutes + 10)
     val evalResult = Before(new LazyDate(beforeTime))
@@ -299,7 +310,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
     */
   private def checkInsideEvaluationResult(sourceChanged: Boolean): Unit =
     val SeqNo = 37
-    val ExistingAction = mock[RadioSourceStateService.StateAction]
+    val ExistingAction = testStateAction(1)
     val refTime = LocalDateTime.now()
     val insideTime = LocalDateTime.of(2023, Month.JANUARY, 24, 21, 36, 28)
     val evalResult = Inside(new LazyDate(insideTime.minusSeconds(10)), new LazyDate(insideTime))
@@ -359,7 +370,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
 
   it should "handle an evaluation result of type After if a replacement source is active" in :
     val SeqNo = 41
-    val ExistingAction = mock[RadioSourceStateService.StateAction]
+    val ExistingAction = testStateAction(1)
     val refTime = LocalDateTime.of(2023, Month.JANUARY, 25, 21, 40, 54)
     val evalResult = After(_ => refTime)
     val evalResponse = EvaluateIntervalsResponse(evalResult, SeqNo)
@@ -379,7 +390,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
 
   it should "handle an evaluation result of type Before if a replacement source is active" in :
     val SeqNo = 43
-    val ExistingAction = mock[RadioSourceStateService.StateAction]
+    val ExistingAction = testStateAction(1)
     val refTime = LocalDateTime.of(2023, Month.JANUARY, 25, 21, 42, 44)
     val beforeTime = refTime.plusMinutes(10)
     val evalResult = Before(new LazyDate(beforeTime))
@@ -404,7 +415,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
     val replacementSource = radioSource(17)
     val refTime = LocalDateTime.of(2023, Month.JANUARY, 25, 22, 11, 22)
     val replaceTime = refTime.plusMinutes(3)
-    val ExistingAction = mock[RadioSourceStateService.StateAction]
+    val ExistingAction = testStateAction(1)
     val result = ReplacementSourceSelectionResult(Some(SelectedReplacementSource(replacementSource, replaceTime)),
       SeqNo)
     val state = RadioSourceStateServiceImpl.InitialState.copy(currentSource = Some(currentSource),
@@ -426,7 +437,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
     val currentSource = radioSource(1)
     val replacementSource = radioSource(33)
     val refTime = LocalDateTime.of(2023, Month.JANUARY, 26, 21, 45, 37)
-    val ExistingAction = mock[RadioSourceStateService.StateAction]
+    val ExistingAction = testStateAction(1)
     val result = ReplacementSourceSelectionResult(None, SeqNo)
     val state = RadioSourceStateServiceImpl.InitialState.copy(currentSource = Some(currentSource),
       seqNo = SeqNo, actions = List(ExistingAction), replacementSource = Some(replacementSource))
@@ -445,12 +456,12 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
     val currentSource = radioSource(1)
     val replacementSource = radioSource(33)
     val refTime = LocalDateTime.of(2023, Month.JANUARY, 26, 21, 45, 37)
-    val ExistingAction = mock[RadioSourceStateService.StateAction]
+    val ExistingAction = testStateAction(1)
     val result = ReplacementSourceSelectionResult(None, SeqNo)
     val state = RadioSourceStateServiceImpl.InitialState.copy(currentSource = Some(currentSource),
       seqNo = SeqNo, actions = List(ExistingAction), replacementSource = Some(replacementSource))
     val expectedScheduleAction = ScheduleSourceEvaluation(TestConfig.retryFailedReplacement, SeqNo + 1)
-    val expectedPlayAction = RadioSourceStateService.PlayCurrentSource(currentSource, Some(replacementSource))
+    val expectedPlayAction = PlayCurrentSource(currentSource, Some(replacementSource))
 
     val service = new RadioSourceStateServiceImpl(TestConfig)
     val nextState = modifyState(service.replacementResultArrived(result, refTime, sourceChanged = true), state)
@@ -466,7 +477,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
     val replacementSource = radioSource(25)
     val refTime = LocalDateTime.of(2023, Month.JANUARY, 26, 22, 0, 2)
     val replaceTime = refTime.plusMinutes(1)
-    val ExistingAction = mock[RadioSourceStateService.StateAction]
+    val ExistingAction = testStateAction(1)
     val result = ReplacementSourceSelectionResult(Some(SelectedReplacementSource(replacementSource, replaceTime)),
       SeqNo)
     val state = RadioSourceStateServiceImpl.InitialState.copy(currentSource = Some(currentSource),
@@ -501,7 +512,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
     val sourcesConfig = RadioSourceConfigTestHelper.createSourceConfig(RadioSourceConfigTestHelper.TestSourcesQueryMap)
     val oldSource = sourcesConfig.sources.head
     val newSource = sourcesConfig.sources(1)
-    val ExistingAction = mock[RadioSourceStateService.StateAction]
+    val ExistingAction = testStateAction(1)
     val state = RadioSourceStateServiceImpl.InitialState.copy(
       currentSource = Some(oldSource),
       actions = List(ExistingAction),
@@ -530,7 +541,7 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
     val oldSource = sourcesConfig.sources.head
     val newSource = sourcesConfig.sources(1)
     val replacementSource = sourcesConfig.sources(2)
-    val ExistingAction = mock[RadioSourceStateService.StateAction]
+    val ExistingAction = testStateAction(1)
     val state = RadioSourceStateServiceImpl.InitialState.copy(
       currentSource = Some(oldSource),
       replacementSource = Some(replacementSource),
@@ -743,9 +754,9 @@ class RadioSourceStateServiceSpec extends AnyFlatSpec with Matchers with Mockito
     nextState.actions shouldBe empty
 
   it should "support reading the current actions" in :
-    val action1 = mock[StateAction]
-    val action2 = mock[StateAction]
-    val action3 = mock[StateAction]
+    val action1 = testStateAction(1)
+    val action2 = testStateAction(2)
+    val action3 = testStateAction(3)
     val state = RadioSourceStateServiceImpl.InitialState.copy(sourcesConfig = mock[RadioSourceConfig],
       currentSource = Some(radioSource(1)),
       replacementSource = Some(radioSource(2)),

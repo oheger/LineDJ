@@ -48,7 +48,7 @@ class RadioControlActorSpec extends AnyFlatSpec with Matchers with ActorTestKitS
   "RadioControlActor" should "initialize the radio sources config" in:
     val sourcesConfig = mock[RadioSourceConfig]
     val initCommand = RadioControlActor.InitRadioSourceConfig(sourcesConfig)
-    val expStateCommand = RadioSourceStateActor.InitRadioSourceConfig(sourcesConfig)
+    val expStateCommand = RadioSourceStateActor.RadioSourceStateCommand.InitRadioSourceConfig(sourcesConfig)
     val helper = new ControlActorTestHelper
 
     helper.sendCommand(initCommand)
@@ -66,7 +66,7 @@ class RadioControlActorSpec extends AnyFlatSpec with Matchers with ActorTestKitS
   it should "support selecting a radio source" in:
     val newSource = radioSource(4)
     val setSourceCommand = RadioControlActor.SelectRadioSource(newSource)
-    val expStateCommand = RadioSourceStateActor.RadioSourceSelected(newSource)
+    val expStateCommand = RadioSourceStateActor.RadioSourceStateCommand.RadioSourceSelected(newSource)
     val expPlaybackStateCommand = PlaybackStateActor.SourceSelected(newSource)
     val helper = new ControlActorTestHelper
 
@@ -98,14 +98,14 @@ class RadioControlActorSpec extends AnyFlatSpec with Matchers with ActorTestKitS
     val helper = new ControlActorTestHelper
 
     helper.sendEnabledStateCommand(RadioControlProtocol.DisableSource(source))
-      .checkSourceStateCommand(RadioSourceStateActor.RadioSourceDisabled(source))
+      .checkSourceStateCommand(RadioSourceStateActor.RadioSourceStateCommand.RadioSourceDisabled(source))
 
   it should "handle a command to enable a source" in:
     val source = radioSource(11)
     val helper = new ControlActorTestHelper
 
     helper.sendEnabledStateCommand(RadioControlProtocol.EnableSource(source))
-      .checkSourceStateCommand(RadioSourceStateActor.RadioSourceEnabled(source))
+      .checkSourceStateCommand(RadioSourceStateActor.RadioSourceStateCommand.RadioSourceEnabled(source))
 
   it should "handle a command to query the sources in error state" in:
     val probe = testKit.createTestProbe[ErrorStateActor.SourcesInErrorState]()
@@ -415,7 +415,7 @@ class RadioControlActorSpec extends AnyFlatSpec with Matchers with ActorTestKitS
        replaceService: ReplacementSourceSelectionService,
        scheduleActor: ActorRef[ScheduledInvocationCommand],
        playActorRef: ActorRef[RadioControlProtocol.SwitchToSource],
-       eventActor: ActorRef[RadioEvent]) => {
+       eventActor: ActorRef[RadioEvent]) =>
         stateService shouldBe a[RadioSourceStateServiceImpl]
         stateService.asInstanceOf[RadioSourceStateServiceImpl].config should be(config)
         evalService should be(EvaluateIntervalsServiceImpl)
@@ -424,7 +424,6 @@ class RadioControlActorSpec extends AnyFlatSpec with Matchers with ActorTestKitS
         eventActor should be(probeEventActor.ref)
         playStateActor.actorCreated(playActorRef)
         Behaviors.monitor(probeSourceStateActor.ref, Behaviors.ignore)
-      }
 
     /**
       * Creates a factory to create a [[PlaybackStateActor]] which checks the
@@ -452,7 +451,7 @@ class RadioControlActorSpec extends AnyFlatSpec with Matchers with ActorTestKitS
        handleManager: ActorRef[RadioStreamHandleManagerActor.RadioStreamHandleCommand],
        _: ErrorStateActor.CheckSchedulerActorFactory,
        _: ErrorStateActor.CheckSourceActorFactory,
-       optSpawner: Option[Spawner]) => {
+       optSpawner: Option[Spawner]) =>
         radioConfig should be(config)
         audioStreamFactory should be(streamFactory)
         scheduledInvocationActor should be(probeScheduleActor.ref)
@@ -462,7 +461,6 @@ class RadioControlActorSpec extends AnyFlatSpec with Matchers with ActorTestKitS
 
         enabledStateActor.actorCreated(enabledActor)
         Behaviors.monitor(probeErrorStateActor.ref, Behaviors.ignore)
-      }
 
     /**
       * Creates a factory to create a metadata state actor which checks the
@@ -479,7 +477,7 @@ class RadioControlActorSpec extends AnyFlatSpec with Matchers with ActorTestKitS
        intervalService: EvaluateIntervalsService,
        finderService: MetadataExclusionFinderService,
        _: Clock,
-       _: MetadataStateActor.SourceCheckFactory) => {
+       _: MetadataStateActor.SourceCheckFactory) =>
         radioConfig should be(config)
         scheduleActor should be(probeScheduleActor.ref)
         eventActor should be(probeEventManagerActor.ref)
@@ -492,7 +490,6 @@ class RadioControlActorSpec extends AnyFlatSpec with Matchers with ActorTestKitS
 
         enabledStateActor.actorCreated(enabledActor)
         Behaviors.monitor(probeMetadataStateActor.ref, Behaviors.ignore)
-      }
 
     /**
       * Obtains the event listener for radio events which should have been
@@ -524,9 +521,8 @@ class RadioControlActorSpec extends AnyFlatSpec with Matchers with ActorTestKitS
 
     def ref: ActorRef[T] =
       if actorField == null then
-        val references = (1 to refCount).foldLeft(Set.empty[ActorRef[T]]) { (refs, _) =>
+        val references = (1 to refCount).foldLeft(Set.empty[ActorRef[T]]): (refs, _) =>
           refs + actorCreationQueue.poll(3, TimeUnit.SECONDS)
-        }
         references should have size 1
         actorField = references.iterator.next()
         actorField should not be null
