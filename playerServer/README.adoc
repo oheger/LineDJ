@@ -16,6 +16,80 @@ devices in the network - either via the REST API or the <<player_ui>>. If a mobi
 Currently, only the radio player is exposed via the server implementation. This may change in the future to also
 support the audio player.
 
+[#player_server_rest_api]
+== REST API
+The `Route` defined by the xref:src/main/scala/de/oliver_heger/linedj/player/server/Routes.scala[Routes] object provides a REST API to control the radio player. All endpoints start with the common path `/api`; the paths in the following table are relative to this prefix. The endpoints returning JSON data use model objects defined in the xref:../playerServerModel/src/main/scala/de/oliver_heger/linedj/player/server/model/RadioModel.scala[RadioModel] object. Table <<tab_endpoints>> lists the supported endpoints.
+
+[#tab_endpoints]
+.Endpoints of the Player Server
+[cols="1,1,3",options="header"]
+|====
+| Path | Method | Description
+| /radio/playback
+| GET
+| Returns an object with information about the current playback status. The `enabled` property indicates whether playback is currently active.
+
+| /radio/playback/start
+| POST
+| Starts playback of the current radio source.
+
+| /radio/playback/stop
+| POST
+| Stops playback.
+
+| /radio/sources
+| GET
+| Returns an object with the list of radio sources available. Each source is listed with its ID, its name, and its ranking. For favorite sources, the index in the favorites list and the name to be displayed are available as well.
+
+| /radio/sources/current
+| GET
+| Returns the currently selected radio source as an object with the same properties as the sources returned by the `/radio/sources` endpoint. If no source is selected, the response status is 204 No Content.
+
+By default, only the selected source is returned. If the query parameter `full` is set to *true*, the response is a source status object that contains the ID of the currently selected source, the ID of a replacement source if one is active, and the title information of the currently played stream, if available.
+
+| /radio/sources/current/\{id}
+| POST
+| Switches playback to the radio source with the given ID. The ID can be obtained from the `/radio/sources` endpoint. If the ID is unknown, the response status is 404 Not Found. On success, the selected source is also stored in the _currentConfig_ configuration, so that it survives a restart.
+
+| /radio/events
+| GET (WebSocket)
+| Upgrades the connection to a WebSocket. Via this connection, the server sends messages about changes in the state of the radio player. The message types are described in the section <<player_server_websocket_messages>>.
+
+| /shutdown
+| POST
+| Triggers a shutdown of the server. The response status is 202 Accepted.
+|====
+
+[#player_server_websocket_messages]
+== WebSocket messages
+After having connected to the events stream via the `/radio/events` endpoint, the caller receives updates about the current status of the radio player engine. This information should be sufficient to keep track on the status locally. To get a correct initial status, a newly connected client is passed a number of messages describing the current state. Thus, it is not necessary to query it via the several endpoints first.
+
+Messages sent via the `/radio/events` WebSocket are JSON objects with the properties `messageType` and `payload`. The payload depends on the message type; for most types, it is the ID of a radio source. Table <<tab_messages>> lists the supported message types.
+
+[#tab_messages]
+.Message types sent via the WebSocket
+[cols="1,3",options="header"]
+|====
+| Message type | Description
+| SourceChanged
+| Playback of a new source has started. This can be either the currently selected source or a replacement source. The payload is the ID of the new source.
+
+| SourceSelected
+| The user has selected another radio source as the current source. The payload is the ID of the new source.
+
+| ReplacementStart
+| The current radio source has been temporarily disabled, and a replacement source is now played. The payload is the ID of the replacement source.
+
+| ReplacementEnd
+| Playback switched back to the currently selected radio source. The payload is the ID of this source.
+
+| PlaybackStopped
+| Playback has been stopped. The payload is the ID of the last source that was played.
+
+| TitleInfo
+| Information about the currently played song has been updated. The payload is the updated title information.
+|====
+
 == Network discovery
 Since the player server can run on an arbitrary machine on the local network, it may not always have the same IP
 address. This makes it difficult for clients to interact with the server. To solve this problem, there is support for a
@@ -30,7 +104,7 @@ The discovery mechanism implemented by the server is compatible with the https:/
 
 [#player_ui]
 == UI
-The player server defines a REST API that can be used to query the available radio sources, switch to a specific radio source, and start or stop playback. Via this API, programmatic access is possible.
+The player server defines a <<player_server_rest_api,REST API>> that can be used to query the available radio sources, switch to a specific radio source, and start or stop playback. Via this API, programmatic access is possible.
 
 As an alternative, a UI is available which is served via a <<player_configuration,configurable>> endpoint. This transforms the player server into an interactive Web application. The UI is not part of this repository, since it is based on a different implementation technology. It is located in the https://github.com/oheger/player-server-ui[Player Server UI] repository.
 
@@ -41,8 +115,7 @@ https://commons.apache.org/proper/commons-configuration/userguide_v1.10/howto_co
 class from https://commons.apache.org/proper/commons-configuration/index.html[Apache Commons Configuration] 1.x.
 The file can reference the following options:
 
-* The configuration of the link:../radioPlayer/README.adoc[radio player]. This includes the definition of the radio
-  sources available.
+* The configuration of the link:../radioPlayerEngineConfig/[Radio Player engine]. This includes the definition of the radio sources available.
 * A configuration named _currentConfig_ that is used to store current values like the currently selected radio source.
 * A configuration specific to the server. This is explained in detail below.
 
@@ -58,19 +131,13 @@ The following listing shows an example configuration file:
 </configuration>
 ----
 
-In this example, the configuration named _radioSourcesConfig_ contains the data about radio sources, including
-time- or metadata-based exclusions. The referenced file `.lineDJ-radio-sources.xml` is processed via the
-link:../radioPlayerEngineConfig/README.adoc[Radio player engine config] module; hence, it must be compliant to the
-format expected by this module.
+In this example, the configuration named _radioSourcesConfig_ contains the data about radio sources, including time- or metadata-based exclusions. The referenced file `.lineDJ-radio-sources.xml` is processed via the link:../radioPlayerEngineConfig/README.adoc[Radio player engine config] module; hence, it must be compliant to the format expected by this module.
 
-The next configuration populated from the `server.xml` file defines the server itself and the radio player engine. An
-example is provided later in this section.
+The next configuration populated from the `server.xml` file defines the server itself and the radio player engine. An example is provided later in this section.
 
-The configuration named _currentConfig_ can be initially empty. It is used by the server to record some settings, so
-that they survive a restart.
+The configuration named _currentConfig_ can be initially empty. It is used by the server to record some settings, so that they survive a restart.
 
-The server configuration defines fundamental properties of the server application and the audio and radio player
-engines. An example file could look as follows:
+The server configuration defines fundamental properties of the server application and the audio and radio player engines. An example file could look as follows:
 
 .Example server configuration
 [source,xml]
@@ -90,9 +157,7 @@ engines. An example file could look as follows:
 </configuration>
 ----
 
-The configuration for the audio and the radio player engines has already been discussed at the corresponding player
-applications. Table <<tab-server-properties>> describes the configuration properties that are specific for the player
-server application.
+The configuration for the audio and the radio player engines has already been discussed at the corresponding player applications. Table <<tab-server-properties>> describes the configuration properties that are specific for the player server application.
 
 [#tab-server-properties]
 .Server configuration
