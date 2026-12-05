@@ -95,6 +95,9 @@ class DynamicInputStream(initialCapacity: Int = DynamicInputStream.DefaultCapaci
   /** The number of bytes currently available. */
   private var bytesAvailable = 0
 
+  /** The total number of bytes consumed from this stream so far. */
+  private var consumedByteCount = 0L
+
   /** A flag whether this stream has been completed. */
   private var contentCompleted = false
 
@@ -201,6 +204,16 @@ class DynamicInputStream(initialCapacity: Int = DynamicInputStream.DefaultCapaci
   override def available(): Int = bytesAvailable
 
   /**
+    * Returns the total number of bytes that have been consumed from this
+    * stream so far. This is the number of bytes read (or skipped) by the
+    * consumer. It is not affected by data that is appended to or cleared from
+    * the stream.
+    *
+    * @return the number of bytes consumed from this stream
+    */
+  def bytesConsumed: Long = consumedByteCount
+
+  /**
     * @inheritdoc This implementation is limited in functionality and efficiency.
     *             For instance, it cannot handle the complete flag correctly.
     *             It is preferable to use one of the ''read()'' methods
@@ -248,6 +261,7 @@ class DynamicInputStream(initialCapacity: Int = DynamicInputStream.DefaultCapaci
     currentChunk = markedChunk
     currentPosition = markedPosition
     bytesAvailable += bytesReadAfterMark
+    consumedByteCount -= bytesReadAfterMark
     bytesReadAfterMark = 0
 
   /**
@@ -266,6 +280,7 @@ class DynamicInputStream(initialCapacity: Int = DynamicInputStream.DefaultCapaci
     */
   private def bytesRead(count: Int): Unit =
     bytesAvailable -= count
+    consumedByteCount += count
     bytesReadAfterMark += count
 
   /**

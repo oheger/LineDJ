@@ -498,6 +498,39 @@ class DynamicInputStreamSpec extends AnyFlatSpec with Matchers:
     val out = readStream(stream)
     out.toByteArray should be(toBytes(Data.substring(readLen)))
 
+  it should "report the number of consumed bytes" in:
+    val stream = createStreamWithChunks("Hello", " World")
+    stream.bytesConsumed should be(0L)
+
+    stream.read(new Array[Byte](3)) should be(3)
+    stream.bytesConsumed should be(3L)
+    stream.skip(2) should be(2)
+    stream.bytesConsumed should be(5L)
+
+    stream append createData("!")
+    stream.bytesConsumed should be(5L)
+    readStream(stream)
+    stream.bytesConsumed should be(12L)
+
+  it should "correct the number of consumed bytes on reset" in:
+    val Data = "To be or not to be"
+    val stream = createStreamWithChunks(Data)
+    stream.mark(100)
+    stream.skip(5) should be(5)
+    stream.bytesConsumed should be(5L)
+
+    stream.reset()
+    stream.bytesConsumed should be(0L)
+    readStream(stream)
+    stream.bytesConsumed should be(Data.length.toLong)
+
+  it should "not reset the number of consumed bytes on clear" in:
+    val stream = createStreamWithChunks("abc")
+    stream.read(new Array[Byte](2)) should be(2)
+
+    stream.clear()
+    stream.bytesConsumed should be(2L)
+
   it should "check for the number of bytes available before a skip operation" in:
     val stream = createStreamWithChunks("A countenance more", "In sorrow than in anger.")
     val count = stream.available()
