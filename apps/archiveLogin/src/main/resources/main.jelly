@@ -35,9 +35,16 @@
     <f:icon resource="refresh.png"/>
   </a:action>
 
-  <!-- The action to enter a credential. -->
+  <!-- The action to enter an archive credential. -->
   <a:action name="actionEnterCredential" textres="act_enter_text" tooltipres="act_enter_tip"
             mnemonicres="act_enter_mnemo" taskBean="enterCredentialTask">
+    <f:icon resource="login.png"/>
+  </a:action>
+
+  <!-- The action to enter a file credential. -->
+  <a:action name="actionEnterFileCredential" textres="act_enter_file_text"
+            tooltipres="act_enter_file_tip" mnemonicres="act_enter_file_mnemo"
+            taskBean="enterFileCredentialTask">
     <f:icon resource="login.png"/>
   </a:action>
 
@@ -48,6 +55,7 @@
     </a:menu>
     <a:menu textres="menu_credentials_text" mnemonicres="menu_credentials_mnemo">
       <a:menuitem actionName="actionEnterCredential"/>
+      <a:menuitem actionName="actionEnterFileCredential"/>
       <a:separator/>
       <a:menuitem actionName="actionRefresh"/>
     </a:menu>
@@ -72,10 +80,14 @@
 
   <!-- The models of the archives and credentials tables. -->
   <di:bean name="archivesTableModel" beanClassName="java.util.ArrayList"/>
-  <di:bean name="credentialsTableModel" beanClassName="java.util.ArrayList"/>
+  <di:bean name="archiveCredentialsTableModel" beanClassName="java.util.ArrayList"/>
+  <di:bean name="fileCredentialsTableModel" beanClassName="java.util.ArrayList"/>
 
-  <!-- Reference to the currently selected credential. -->
-  <di:bean name="refCurrentCredential" beanClassName="java.util.concurrent.atomic.AtomicReference"/>
+  <!-- References to the currently selected credentials. -->
+  <di:bean name="refCurrentArchiveCredential"
+           beanClassName="java.util.concurrent.atomic.AtomicReference"/>
+  <di:bean name="refCurrentFileCredential"
+           beanClassName="java.util.concurrent.atomic.AtomicReference"/>
 
   <!-- Message bus registration -->
   <di:bean name="LineDJ_messageBusRegistration"
@@ -102,9 +114,11 @@
       <di:param refName="loginService"/>
       <di:param refName="archiveService"/>
       <di:param refName="comp:tabArchives"/>
-      <di:param refName="comp:tabCredentials"/>
+      <di:param refName="comp:tabArchiveCredentials"/>
+      <di:param refName="comp:tabFileCredentials"/>
       <di:param refName="statusHelper"/>
-      <di:param refName="refCurrentCredential"/>
+      <di:param refName="refCurrentArchiveCredential"/>
+      <di:param refName="refCurrentFileCredential"/>
     </di:constructor>
   </di:bean>
 
@@ -114,8 +128,6 @@
 
     <a:toolbar>
       <f:borderconstr name="NORTH"/>
-      <a:toolbutton actionName="actionEnterCredential"/>
-      <a:separator/>
       <a:toolbutton actionName="actionRefresh"/>
     </a:toolbar>
 
@@ -131,15 +143,54 @@
                   columnClass="String"/>
       </f:table>
 
-      <!-- Table for credentials -->
-      <f:table name="tabCredentials" model="credentialsTableModel" multiSelection="false"
-               scrollHeight="200">
-        <f:column name="iconState" percentWidth="20" headerres="tcol_state"
-                  columnClass="Icon"/>
-        <f:column name="name" percentWidth="80" headerres="tcol_credential"
-                  columnClass="String">
-        </f:column>
-      </f:table>
+      <!-- Tab control with the different types of credentials -->
+      <f:panel>
+        <f:borderlayout/>
+        <f:tabbedpane>
+          <f:borderconstr name="CENTER"/>
+          <f:tab titleres="tab_file_credentials">
+            <f:panel>
+              <f:borderlayout/>
+              <!-- The toolbar for file credentials. -->
+              <a:toolbar>
+                <f:borderconstr name="SOUTH"/>
+                <a:toolbutton actionName="actionEnterFileCredential"/>
+              </a:toolbar>
+
+              <!-- Table for file credentials -->
+              <f:table name="tabFileCredentials" model="fileCredentialsTableModel"
+                       multiSelection="false" scrollHeight="200">
+                <f:borderconstr name="CENTER"/>
+                <f:column name="iconState" percentWidth="20" headerres="tcol_state"
+                          columnClass="Icon"/>
+                <f:column name="name" percentWidth="80" headerres="tcol_credential"
+                          columnClass="String"/>
+              </f:table>
+            </f:panel>
+          </f:tab>
+
+          <f:tab titleres="tab_archive_credentials">
+            <f:panel>
+              <f:borderlayout/>
+              <!-- The toolbar for archive credentials. -->
+              <a:toolbar>
+                <f:borderconstr name="SOUTH"/>
+                <a:toolbutton actionName="actionEnterCredential"/>
+              </a:toolbar>
+
+              <!-- Table for archive credentials -->
+              <f:table name="tabArchiveCredentials" model="archiveCredentialsTableModel"
+                       multiSelection="false" scrollHeight="200">
+                <f:borderconstr name="CENTER"/>
+                <f:column name="iconState" percentWidth="20" headerres="tcol_state"
+                          columnClass="Icon"/>
+                <f:column name="name" percentWidth="80" headerres="tcol_credential"
+                          columnClass="String"/>
+              </f:table>
+            </f:panel>
+          </f:tab>
+        </f:tabbedpane>
+      </f:panel>
     </f:splitter>
 
     <!-- Status line -->
@@ -157,7 +208,9 @@
   <!-- Change listener registrations for table selections -->
   <a:eventListener component="tabArchives" eventType="CHANGE"
                    beanName="loginController"/>
-  <a:eventListener component="tabCredentials" eventType="CHANGE"
+  <a:eventListener component="tabArchiveCredentials" eventType="CHANGE"
+                   beanName="loginController"/>
+  <a:eventListener component="tabFileCredentials" eventType="CHANGE"
                    beanName="loginController"/>
 
   <!-- Action tasks and commands -->
@@ -167,12 +220,12 @@
            beanClassName="net.sf.jguiraffe.gui.app.ApplicationShutdownActionTask">
   </di:bean>
 
-  <!-- Command and task for the enter credential dialog. -->
+  <!-- Command and task for the archive credential dialog. -->
   <di:bean name="openEnterCredentialDialogCommand"
            beanClassName="de.oliver_heger.linedj.apps.archive.login.OpenCredentialDialogCommand">
     <di:constructor>
       <di:param value="classpath:enter_credential.jelly"/>
-      <di:param refName="refCurrentCredential"/>
+      <di:param refName="refCurrentArchiveCredential"/>
     </di:constructor>
   </di:bean>
 
@@ -180,6 +233,21 @@
            beanClassName="net.sf.jguiraffe.gui.app.CommandActionTask">
     <di:setProperty property="commandBeanName" value="openEnterCredentialDialogCommand"/>
     <di:setProperty property="beforeEnabler" value="action:actionEnterCredential"/>
+  </di:bean>
+
+  <!-- Command and task for the file credential dialog. -->
+  <di:bean name="openEnterFileCredentialDialogCommand"
+           beanClassName="de.oliver_heger.linedj.apps.archive.login.OpenCredentialDialogCommand">
+    <di:constructor>
+      <di:param value="classpath:enter_credential.jelly"/>
+      <di:param refName="refCurrentFileCredential"/>
+    </di:constructor>
+  </di:bean>
+
+  <di:bean name="enterFileCredentialTask"
+           beanClassName="net.sf.jguiraffe.gui.app.CommandActionTask">
+    <di:setProperty property="commandBeanName" value="openEnterFileCredentialDialogCommand"/>
+    <di:setProperty property="beforeEnabler" value="action:actionEnterFileCredential"/>
   </di:bean>
 
   <!-- Task to refresh the state. -->

@@ -90,6 +90,7 @@ class LoginControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar, ActionTes
 
     helper.openWindow()
       .checkActionEnabled("actionEnterCredential", enabled = false)
+      .checkActionEnabled("actionEnterFileCredential", enabled = false)
 
   it should "populate the table with the archive state" in :
     val expectedTableModel = List(
@@ -103,17 +104,25 @@ class LoginControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar, ActionTes
     helper.messageBusReceive(LoginController.LoginStateChanged(TestLoginState))
       .checkArchivesPopulated(expectedTableModel)
 
-  it should "populate the table with credentials" in :
+  it should "populate the table with archive credentials" in :
     val expectedTableModel = List(
       LoginController.TableElement("archive.crypt", IconWaiting),
-      LoginController.TableElement("cloudPasswords", IconWaiting),
       LoginController.TableElement("TestArchive.password", IconWaiting),
       LoginController.TableElement("TestArchive.username", IconWaiting)
     )
     val helper = new ControllerTestHelper
 
     helper.messageBusReceive(LoginController.LoginStateChanged(TestLoginState))
-      .checkCredentialsPopulated(expectedTableModel)
+      .checkArchiveCredentialsPopulated(expectedTableModel)
+
+  it should "populate the table with file credentials" in :
+    val expectedTableModel = List(
+      LoginController.TableElement("cloudPasswords", IconWaiting)
+    )
+    val helper = new ControllerTestHelper
+
+    helper.messageBusReceive(LoginController.LoginStateChanged(TestLoginState))
+      .checkFileCredentialsPopulated(expectedTableModel)
 
   it should "update the status line when the selection of the archives table changes" in :
     val expectedState = ArchiveStatusHelper.ArchiveState.Failed("Error", 1)
@@ -130,33 +139,65 @@ class LoginControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar, ActionTes
       .sendArchiveTableSelectionChange(-1)
       .expectStatusLineCleared()
 
-  it should "enable the enter credential action if a credential is selected" in :
+  it should "enable the enter archive credential action if an archive credential is selected" in :
     val helper = new ControllerTestHelper
 
-    helper.messageBusReceive(LoginController.LoginStateChanged(TestLoginState))
-      .sendCredentialsTableSelectionChange(1)
+    helper.openWindow()
+      .messageBusReceive(LoginController.LoginStateChanged(TestLoginState))
+      .sendArchiveCredentialsTableSelectionChange(1)
       .checkActionEnabled("actionEnterCredential", enabled = true)
+      .checkActionEnabled("actionEnterFileCredential", enabled = false)
 
-  it should "disable the enter credential action if no credential is selected" in :
+  it should "disable the enter archive credential action if no archive credential is selected" in :
     val helper = new ControllerTestHelper
 
     helper.messageBusReceive(LoginController.LoginStateChanged(TestLoginState))
-      .sendCredentialsTableSelectionChange(-1)
+      .sendArchiveCredentialsTableSelectionChange(-1)
       .checkActionEnabled("actionEnterCredential", enabled = false)
 
-  it should "update the current credential if a credential is selected" in :
+  it should "enable the enter file credential action if a file credential is selected" in :
+    val helper = new ControllerTestHelper
+
+    helper.openWindow()
+      .messageBusReceive(LoginController.LoginStateChanged(TestLoginState))
+      .sendFileCredentialsTableSelectionChange(0)
+      .checkActionEnabled("actionEnterFileCredential", enabled = true)
+      .checkActionEnabled("actionEnterCredential", enabled = false)
+
+  it should "disable the enter file credential action if no file credential is selected" in :
     val helper = new ControllerTestHelper
 
     helper.messageBusReceive(LoginController.LoginStateChanged(TestLoginState))
-      .sendCredentialsTableSelectionChange(1)
-      .expectCurrentCredential("cloudPasswords")
+      .sendFileCredentialsTableSelectionChange(-1)
+      .checkActionEnabled("actionEnterFileCredential", enabled = false)
 
-  it should "reset the current credential if no credential is selected" in :
+  it should "update the current archive credential if an archive credential is selected" in :
     val helper = new ControllerTestHelper
 
     helper.messageBusReceive(LoginController.LoginStateChanged(TestLoginState))
-      .sendCredentialsTableSelectionChange(-1)
-      .expectCurrentCredential(null)
+      .sendArchiveCredentialsTableSelectionChange(1)
+      .expectCurrentArchiveCredential("TestArchive.password")
+
+  it should "reset the current archive credential if no archive credential is selected" in :
+    val helper = new ControllerTestHelper
+
+    helper.messageBusReceive(LoginController.LoginStateChanged(TestLoginState))
+      .sendArchiveCredentialsTableSelectionChange(-1)
+      .expectCurrentArchiveCredential(null)
+
+  it should "update the current file credential if a file credential is selected" in :
+    val helper = new ControllerTestHelper
+
+    helper.messageBusReceive(LoginController.LoginStateChanged(TestLoginState))
+      .sendFileCredentialsTableSelectionChange(0)
+      .expectCurrentFileCredential("cloudPasswords")
+
+  it should "reset the current file credential if no file credential is selected" in :
+    val helper = new ControllerTestHelper
+
+    helper.messageBusReceive(LoginController.LoginStateChanged(TestLoginState))
+      .sendFileCredentialsTableSelectionChange(-1)
+      .expectCurrentFileCredential(null)
 
   it should "trigger the archive monitor on receiving a login state change notification" in :
     val helper = new ControllerTestHelper
@@ -188,20 +229,29 @@ class LoginControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar, ActionTes
     /** The model collection for the archives table. */
     private val modelArchives = new util.ArrayList[LoginController.TableElement]
 
-    /** The model collection for the credentials table. */
-    private val modelCredentials = new util.ArrayList[LoginController.TableElement]
+    /** The model collection for the archive credentials table. */
+    private val modelArchiveCredentials = new util.ArrayList[LoginController.TableElement]
+
+    /** The model collection for the file credentials table. */
+    private val modelFileCredentials = new util.ArrayList[LoginController.TableElement]
 
     /** The mock for the handler for the archives table. */
     private val handlerArchives = createTableHandler(modelArchives)
 
-    /** The mock for the handler for the credentials table. */
-    private val handlerCredentials = createTableHandler(modelCredentials)
+    /** The mock for the handler for the archive credentials table. */
+    private val handlerArchiveCredentials = createTableHandler(modelArchiveCredentials)
+
+    /** The mock for the handler for the file credentials table. */
+    private val handlerFileCredentials = createTableHandler(modelFileCredentials)
 
     /** The mock for the status helper. */
     private val statusHelper = createStatusHelper()
 
-    /** The reference for the current credential. */
-    private val refCredential = new AtomicReference[String]
+    /** The reference for the current archive credential. */
+    private val refArchiveCredential = new AtomicReference[String]
+
+    /** The reference for the current file credential. */
+    private val refFileCredential = new AtomicReference[String]
 
     /** The controller to be tested. */
     private val controller = createController()
@@ -292,13 +342,24 @@ class LoginControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar, ActionTes
       checkHandlerPopulated(handlerArchives, expArchives)
 
     /**
-      * Checks that the table with credentials has been populated correctly.
+      * Checks that the table with archive credentials has been populated
+      * correctly.
       *
       * @param expCredentials the expected credentials
       * @return this test helper
       */
-    def checkCredentialsPopulated(expCredentials: Iterable[LoginController.TableElement]): ControllerTestHelper =
-      checkHandlerPopulated(handlerCredentials, expCredentials)
+    def checkArchiveCredentialsPopulated(expCredentials: Iterable[LoginController.TableElement]): ControllerTestHelper =
+      checkHandlerPopulated(handlerArchiveCredentials, expCredentials)
+
+    /**
+      * Checks that the table with file credentials has been populated
+      * correctly.
+      *
+      * @param expCredentials the expected credentials
+      * @return this test helper
+      */
+    def checkFileCredentialsPopulated(expCredentials: Iterable[LoginController.TableElement]): ControllerTestHelper =
+      checkHandlerPopulated(handlerFileCredentials, expCredentials)
 
     /**
       * Expects an update of the status line for the given archive state.
@@ -320,13 +381,25 @@ class LoginControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar, ActionTes
       this
 
     /**
-      * Tests whether the given credential has been set as the current one.
+      * Tests whether the given archive credential has been set as the current
+      * one.
       *
       * @param credential the expected credential
       * @return this test helper
       */
-    def expectCurrentCredential(credential: String): ControllerTestHelper =
-      refCredential.get() should be(credential)
+    def expectCurrentArchiveCredential(credential: String): ControllerTestHelper =
+      refArchiveCredential.get() should be(credential)
+      this
+
+    /**
+      * Tests whether the given file credential has been set as the current
+      * one.
+      *
+      * @param credential the expected credential
+      * @return this test helper
+      */
+    def expectCurrentFileCredential(credential: String): ControllerTestHelper =
+      refFileCredential.get() should be(credential)
       this
 
     /**
@@ -342,15 +415,27 @@ class LoginControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar, ActionTes
       this
 
     /**
-      * Notifies the controller about a change in the selection of the
+      * Notifies the controller about a change in the selection of the archive
       * credentials table.
       *
       * @param idx the new selected index
       * @return this test helper
       */
-    def sendCredentialsTableSelectionChange(idx: Int): ControllerTestHelper =
-      when(handlerCredentials.getSelectedIndex).thenReturn(idx)
-      controller.elementChanged(new FormChangeEvent(this, handlerCredentials, "bar"))
+    def sendArchiveCredentialsTableSelectionChange(idx: Int): ControllerTestHelper =
+      when(handlerArchiveCredentials.getSelectedIndex).thenReturn(idx)
+      controller.elementChanged(new FormChangeEvent(this, handlerArchiveCredentials, "bar"))
+      this
+
+    /**
+      * Notifies the controller about a change in the selection of the file
+      * credentials table.
+      *
+      * @param idx the new selected index
+      * @return this test helper
+      */
+    def sendFileCredentialsTableSelectionChange(idx: Int): ControllerTestHelper =
+      when(handlerFileCredentials.getSelectedIndex).thenReturn(idx)
+      controller.elementChanged(new FormChangeEvent(this, handlerFileCredentials, "baz"))
       this
 
     /**
@@ -435,13 +520,16 @@ class LoginControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar, ActionTes
       */
     private def createController(): LoginController =
       createAction("actionEnterCredential")
+      createAction("actionEnterFileCredential")
       new LoginController(
         messageBus,
         createActionStore(),
         loginService,
         archiveService,
         handlerArchives,
-        handlerCredentials,
+        handlerArchiveCredentials,
+        handlerFileCredentials,
         statusHelper,
-        refCredential
+        refArchiveCredential,
+        refFileCredential
       )

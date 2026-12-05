@@ -30,8 +30,11 @@ import scala.beans.BeanProperty
 import scala.compiletime.uninitialized
 
 object LoginController:
-  /** The name of the action that allows entering a credential. */
-  private val ActionEnterCredential = "actionEnterCredential"
+  /** The name of the action that allows entering an archive credential. */
+  private val ActionEnterArchiveCredential = "actionEnterCredential"
+
+  /** The name of the action that allows entering a file credential. */
+  private val ActionEnterFileCredential = "actionEnterFileCredential"
 
   /**
     * Data class that represents an element in a table model.
@@ -77,30 +80,36 @@ end LoginController
 /**
   * The controller class for the main window of the Archive Login application.
   *
-  * The window displays two tables for the current cloud archive state and the
-  * pending credentials. This controller manages the table models. It is
-  * registered as a change listener at the [[LoginService]] and thus receives
-  * notifications with the recent archive login state. This state is then fed
-  * into the table models. The class also tracks the current table selections,
-  * so that actions can be enabled or disabled accordingly.
+  * The window displays a table with the current cloud archive state as well as
+  * two tables with the pending credentials: one for credentials directly
+  * related to archives and one for credentials that unlock credential files.
+  * This controller manages the table models. It is registered as a change
+  * listener at the [[LoginService]] and thus receives notifications with the
+  * recent archive login state. This state is then fed into the table models.
+  * The class also tracks the current table selections, so that actions can be
+  * enabled or disabled accordingly.
   *
-  * @param messageBus           the message bus
-  * @param actionStore          the action manager
-  * @param loginService         the login service
-  * @param archiveService       the archive service
-  * @param tabArchives          the handler for the table of archives
-  * @param tabCredentials       the handler for the table of credentials
-  * @param statusHelper         the helper object for archive states
-  * @param refCurrentCredential holds the selected credential
+  * @param messageBus                  the message bus
+  * @param actionStore                 the action manager
+  * @param loginService                the login service
+  * @param archiveService              the archive service
+  * @param tabArchives                 the handler for the table of archives
+  * @param tabArchiveCredentials       the handler for the table of archive credentials
+  * @param tabFileCredentials          the handler for the table of file credentials
+  * @param statusHelper                the helper object for archive states
+  * @param refCurrentArchiveCredential holds the selected archive credential
+  * @param refCurrentFileCredential    holds the selected file credential
   */
 class LoginController(messageBus: MessageBus,
                       actionStore: ActionStore,
                       loginService: LoginService,
                       archiveService: ArchiveService,
                       tabArchives: TableHandler,
-                      tabCredentials: TableHandler,
+                      tabArchiveCredentials: TableHandler,
+                      tabFileCredentials: TableHandler,
                       statusHelper: ArchiveStatusHelper,
-                      refCurrentCredential: AtomicReference[String])
+                      refCurrentArchiveCredential: AtomicReference[String],
+                      refCurrentFileCredential: AtomicReference[String])
   extends WindowListener, FormChangeListener, MessageBusListener,
     ArchiveStateMonitor.ArchiveChangeListener[LoginService.ArchiveLoginState]:
 
@@ -124,7 +133,8 @@ class LoginController(messageBus: MessageBus,
 
   override def windowOpened(event: WindowEvent): Unit =
     loginService.addChangeListener(this)
-    enableEnterCredentialAction(enabled = false)
+    enableAction(ActionEnterArchiveCredential, enabled = false)
+    enableAction(ActionEnterFileCredential, enabled = false)
 
   /**
     * @inheritdoc This implementation handles changes in the selected index of
@@ -140,14 +150,11 @@ class LoginController(messageBus: MessageBus,
         else
           statusHelper.clearStatusLine()
 
-      case `tabCredentials` =>
-        val index = tabCredentials.getSelectedIndex
-        if index >= 0 then
-          enableEnterCredentialAction(enabled = true)
-          refCurrentCredential.set(elementAt(tabCredentials, index).name)
-        else
-          enableEnterCredentialAction(enabled = false)
-          refCurrentCredential.set(null)
+      case `tabArchiveCredentials` =>
+        handleCredentialSelection(tabArchiveCredentials, refCurrentArchiveCredential, ActionEnterArchiveCredential)
+
+      case `tabFileCredentials` =>
+        handleCredentialSelection(tabFileCredentials, refCurrentFileCredential, ActionEnterFileCredential)
 
   override def receive: Receive =
     case LoginStateChanged(loginState) =>
@@ -157,9 +164,13 @@ class LoginController(messageBus: MessageBus,
         TableElement(name, statusHelper.iconForState(state))
       populateTable(tabArchives, archiveData)
 
-      val credentialsData = (loginState.archiveCredentials ++ loginState.fileCredentials).map: cred =>
+      val archiveCredentialsData = loginState.archiveCredentials.map: cred =>
         TableElement(cred, statusHelper.iconWaiting)
-      populateTable(tabCredentials, credentialsData)
+      populateTable(tabArchiveCredentials, archiveCredentialsData)
+
+      val fileCredentialsData = loginState.fileCredentials.map: cred =>
+        TableElement(cred, statusHelper.iconWaiting)
+      populateTable(tabFileCredentials, fileCredentialsData)
 
       currentLoginState = loginState
       archiveService.expectChanges()
@@ -192,9 +203,31 @@ class LoginController(messageBus: MessageBus,
     handler.tableDataChanged()
 
   /**
-    * Sets the status of the action to enter a credential.
+    * Handles a selection change in one of the credential tables. If a
+    * credential is selected, it becomes the current credential of the
+    * corresponding type, and the associated action is enabled. Otherwise, the
+    * current credential is reset, and the action is disabled.
     *
-    * @param enabled the enabled state of the action
+    * @param handler              the affected credential table
+    * @param refCurrentCredential the reference to the current credential
+    * @param actionName           the name of the action to enable or disable
     */
-  private def enableEnterCredentialAction(enabled: Boolean): Unit =
-    actionStore.getAction(ActionEnterCredential).setEnabled(enabled)
+  private def handleCredentialSelection(handler: TableHandler,
+                                        refCurrentCredential: AtomicReference[String],
+                                        actionName: String): Unit =
+    val index = handler.getSelectedIndex
+    if index >= 0 then
+      refCurrentCredential.set(elementAt(handler, index).name)
+      enableAction(actionName, enabled = true)
+    else
+      refCurrentCredential.set(null)
+      enableAction(actionName, enabled = false)
+
+  /**
+    * Sets the enabled state of an action.
+    *
+    * @param actionName the name of the action
+    * @param enabled    the enabled state of the action
+    */
+  private def enableAction(actionName: String, enabled: Boolean): Unit =
+    actionStore.getAction(actionName).setEnabled(enabled)
