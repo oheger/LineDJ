@@ -66,6 +66,12 @@
   <f:icon resource="state_loaded.png" var="iconLoaded"/>
   <f:icon resource="state_failure.png" var="iconFailure"/>
 
+  <!-- An event filter for the mouse double-click event. -->
+  <di:bean name="mouseDoubleClickEventFilter"
+           beanClassName="net.sf.jguiraffe.gui.builder.event.filter.TypeEventFilter">
+    <di:setProperty property="eventType" value="MOUSE_DOUBLE_CLICKED"/>
+  </di:bean>
+
   <!-- Status line helper -->
   <di:bean name="statusHelper"
            beanClassName="de.oliver_heger.linedj.apps.archive.login.ArchiveStatusHelper">
@@ -165,6 +171,11 @@
                           columnClass="Icon"/>
                 <f:column name="name" percentWidth="80" headerres="tcol_credential"
                           columnClass="String"/>
+
+                <!-- Connects double clicks to the action for entering the file credential. -->
+                <a:mouseEvent actionName="actionEnterFileCredential">
+                  <a:eventFilter beanName="mouseDoubleClickEventFilter"/>
+                </a:mouseEvent>
               </f:table>
             </f:panel>
           </f:tab>
@@ -186,6 +197,11 @@
                           columnClass="Icon"/>
                 <f:column name="name" percentWidth="80" headerres="tcol_credential"
                           columnClass="String"/>
+
+                <!-- Connects double clicks to the action for entering the archive credential. -->
+                <a:mouseEvent actionName="actionEnterCredential">
+                  <a:eventFilter beanName="mouseDoubleClickEventFilter"/>
+                </a:mouseEvent>
               </f:table>
             </f:panel>
           </f:tab>
