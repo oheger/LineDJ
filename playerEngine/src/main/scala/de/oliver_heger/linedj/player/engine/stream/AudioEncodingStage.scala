@@ -18,16 +18,31 @@ package de.oliver_heger.linedj.player.engine.stream
 
 import de.oliver_heger.linedj.io.DynamicInputStream
 import de.oliver_heger.linedj.player.engine.AudioStreamFactory
-import de.oliver_heger.linedj.player.engine.stream.AudioEncodingStage.{AudioChunk, AudioData, AudioStreamHeader}
+import de.oliver_heger.linedj.player.engine.stream.AudioEncodingStage.{AudioChunk, AudioData, AudioStreamHeader, MaxEmptyReads}
 import org.apache.pekko.stream.stage.{GraphStage, GraphStageLogic, InHandler, OutHandler, StageLogging}
 import org.apache.pekko.stream.{Attributes, FlowShape, Inlet, Outlet}
 import org.apache.pekko.util.ByteString
 
 import javax.sound.sampled.{AudioFormat, AudioInputStream}
+import scala.annotation.tailrec
 
 object AudioEncodingStage:
   /** The default size of the in-memory buffer used by the stage. */
   final val DefaultInMemoryBufferSize: Int = 2 * 1024 * 1024
+
+  /**
+    * The maximum number of consecutive empty reads from the encoder stream
+    * that are tolerated before the input buffer is considered invalid.
+    *
+    * Decoders for compressed audio formats may temporarily return no data when
+    * playback starts at an arbitrary position, for instance because they have
+    * to resynchronize or because they need some frames to fill their internal
+    * buffers. Such an empty read is not an error; discarding the buffered input
+    * in this situation would skip a large part of the audio stream. If the
+    * decoder did not consume any input for an empty read, it is retried up to
+    * this number of times.
+    */
+  private val MaxEmptyReads = 16
 
   /**
     * A class defining the header of an audio stream. An instance of this class
@@ -37,17 +52,18 @@ object AudioEncodingStage:
     *
     * @param format the [[AudioFormat]] for the audio data
     */
-  case class AudioStreamHeader(format: AudioFormat)
+  final case class AudioStreamHeader(format: AudioFormat)
 
   /**
-    * A class defining a chunk of audio data in an audio stream. An instance 
+    * A class defining a chunk of audio data in an audio stream. An instance
     * includes the raw audio data. After the initial header (an instance of
     * [[AudioStreamHeader]]), all following elements in the stream are objects
     * of this class.
     *
-    * @param data the actual audio data
+    * @param data           the actual audio data
+    * @param sourcePosition the position in the source stream of this chunk
     */
-  case class AudioChunk(data: ByteString)
+  final case class AudioChunk(data: ByteString, sourcePosition: Long)
 
   /**
     * Definition for the type of the objects sent through an audio stream. This
@@ -61,24 +77,33 @@ end AudioEncodingStage
   * audio playback.
   *
   * The stage is configured with a data object that includes a function for
-  * creating an ''AudioInputStream'' for a provided stream returning the data
+  * creating an _AudioInputStream_ for a provided stream returning the data
   * from the source. The data passed downstream is read from this encoding
   * stream. It can be fed into a line for audio playback. To enable a dynamic
   * setup of a line, the data format supports a header with a format 
   * description of the audio data that follows. This is reflected in the output
-  * type of this stage.
+  * type of this stage. Except for a single header, objects of type
+  * [[AudioChunk]] are passed downstream. Such objects contain a chunk of data
+  * and the position of this data in the encoded source stream. The latter is
+  * needed to produce correct playback progress events. If playback is resumed,
+  * the corresponding start offset needs to be added to these positions (since
+  * they are computed based on the bytes that flow through this state).
+  * Therefore, the start offset can be passed as a parameter to the
+  * constructor.
   *
   * The stage manages a buffer with audio data obtained from upstream. Only if 
   * this buffer is sufficiently filled (what this means exactly depends on the
-  * audio format), data can be read from the ''AudioInputStream'' and passed
+  * audio format), data can be read from the _AudioInputStream_ and passed
   * downstream. The maximum size of this buffer can be configured via a
   * constructor argument.
   *
   * @param playbackData       information how to encode and play the audio data
   * @param inMemoryBufferSize the size of the buffer in memory
+  * @param startOffset        the start offset where playback is resumed
   */
 class AudioEncodingStage(playbackData: AudioStreamFactory.AudioStreamPlaybackData,
-                         inMemoryBufferSize: Int = DefaultInMemoryBufferSize)
+                         inMemoryBufferSize: Int = DefaultInMemoryBufferSize,
+                         startOffset: Long = 0L)
   extends GraphStage[FlowShape[ByteString, AudioData]]:
   private val in = Inlet[ByteString]("AudioEncoding.in")
   private val out = Outlet[AudioData]("AudioEncoding.out")
@@ -109,6 +134,11 @@ class AudioEncodingStage(playbackData: AudioStreamFactory.AudioStreamPlaybackDat
         * audio data is pushed.
         */
       private var headerPushed = false
+
+      /**
+        * The number of consecutive empty reads from the encoder stream.
+        */
+      private var emptyReadCount = 0
 
       override def preStart(): Unit =
         super.preStart()
@@ -142,7 +172,7 @@ class AudioEncodingStage(playbackData: AudioStreamFactory.AudioStreamPlaybackDat
         * are fulfilled, an element is actually pushed. This function also
         * detects the end of the stream.
         */
-      private def pushIfPossible(): Unit =
+      @tailrec private def pushIfPossible(): Unit =
         if dataStream.completed && dataStream.available() == 0 then
           complete(out)
         else if isAvailable(out) then
@@ -152,17 +182,31 @@ class AudioEncodingStage(playbackData: AudioStreamFactory.AudioStreamPlaybackDat
               push(out, AudioStreamHeader(stream.getFormat))
               headerPushed = true
             else
+              val consumedBeforeRead = dataStream.bytesConsumed
               val size = stream.read(buffer)
               if size > 0 then
-                push(out, AudioChunk(ByteString.fromArray(buffer, 0, size)))
+                emptyReadCount = 0
+                val consumed = math.max(0L, dataStream.bytesConsumed -
+                  playbackData.sourcePositionCorrection)
+                push(out, AudioChunk(ByteString.fromArray(buffer, 0, size), startOffset + consumed))
+              else if dataStream.bytesConsumed == consumedBeforeRead && emptyReadCount < MaxEmptyReads then
+                // An empty read during which the decoder did not consume any
+                // input is not necessarily an error: decoders for compressed
+                // formats may need a few attempts to resynchronize or to fill
+                // their internal buffers. Retry without discarding buffered
+                // input, since this could skip a large part of the stream.
+                emptyReadCount += 1
+                pushIfPossible()
+              else if dataStream.completed then
+                completeStage()
               else
-                // A read result of 0 bytes typically means that the input buffer contains invalid data.
-                // Clean it, in the hope that further data from upstream can be encoded.
-                if dataStream.completed then
-                  completeStage()
-                else
-                  log.info("Clearing buffer, since playback has stalled.")
-                  dataStream.clear()
+                // The encoder stream keeps returning no data although input is
+                // available (or it consumed input without producing output).
+                // Consider the buffered data invalid and clear it, in the hope
+                // that further data from upstream can be encoded.
+                emptyReadCount = 0
+                log.info("Clearing buffer, since playback has stalled.")
+                dataStream.clear()
 
       /**
         * Checks all conditions for pulling a new element from upstream. Here

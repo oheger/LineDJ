@@ -108,7 +108,6 @@ object AudioPlayerControllerActor:
     * @param audioPlayerActor      the actor managing the audio player engine
     * @param playerActorCount      a counter to generate unique actor names
     * @param currentKillSwitch     a kill switch to cancel the current file
-    * @param currentBytesProcessed the progress in bytes in the current file
     * @param currentPlaybackTime   the progress in time in the current file
     * @param lastProgressTime      time of the last progress event
     */
@@ -116,7 +115,6 @@ object AudioPlayerControllerActor:
                                                 audioPlayerActor: ActorRef[AudioPlayerActor.AudioPlayerCommand],
                                                 playerActorCount: Int,
                                                 currentKillSwitch: Option[KillSwitch],
-                                                currentBytesProcessed: Long,
                                                 currentPlaybackTime: FiniteDuration,
                                                 lastProgressTime: Option[FiniteDuration]):
     /**
@@ -134,7 +132,6 @@ object AudioPlayerControllerActor:
     audioPlayerActor = null,
     playerActorCount = 0,
     currentKillSwitch = None,
-    currentBytesProcessed = 0,
     currentPlaybackTime = 0.seconds,
     lastProgressTime = None
   )
@@ -289,7 +286,6 @@ object AudioPlayerControllerActor:
               playlistClosed = cmd.closePlaylist,
               playlistActivated = cmd.playlist.pendingSongs.nonEmpty
             ),
-            currentBytesProcessed = cmd.positionOffset,
             currentPlaybackTime = cmd.timeOffset,
             lastProgressTime = None
           )
@@ -343,13 +339,12 @@ object AudioPlayerControllerActor:
         def handlePlaybackProgress(chunk: LineWriterStage.PlayedAudioChunk,
                                    controllerState: AudioPlayerControllerState):
         Behavior[AudioPlayerInternalControllerCommand] =
-          val updatedBytes = controllerState.currentBytesProcessed + chunk.size
+          val updatedBytes = chunk.sourcePosition
           val updatedTime = controllerState.currentPlaybackTime + chunk.duration
           val publishProgress = controllerState.lastProgressTime match
             case None => true
             case Some(time) => updatedTime - time >= 1.second
           val updatedState = controllerState.copy(
-            currentBytesProcessed = updatedBytes,
             currentPlaybackTime = updatedTime,
             lastProgressTime = if publishProgress then Some(updatedTime)
             else controllerState.lastProgressTime
@@ -419,7 +414,6 @@ object AudioPlayerControllerActor:
                   then false
                   else controllerState.playerState.playbackActive
               ),
-              currentBytesProcessed = 0,
               currentPlaybackTime = 0.seconds,
               lastProgressTime = None
             )

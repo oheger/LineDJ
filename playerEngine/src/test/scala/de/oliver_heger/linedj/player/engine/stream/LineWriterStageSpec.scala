@@ -73,7 +73,7 @@ class LineWriterStageSpec(testSystem: ActorSystem) extends TestKit(testSystem) w
     val headerSource: Source[AudioEncodingStage.AudioData, NotUsed] =
       Source.single(AudioEncodingStage.AudioStreamHeader(format))
     val chunkSource: Source[AudioEncodingStage.AudioData, Any] =
-      source.map(AudioEncodingStage.AudioChunk.apply)
+      source.map(bs => AudioEncodingStage.AudioChunk(bs, 0L))
     val streamSource = Source.combine(headerSource, chunkSource)(Concat(_))
     val sink = Sink.fold[List[LineWriterStage.PlayedAudioChunk],
       LineWriterStage.PlayedAudioChunk](List.empty) { (lst, chunk) =>
@@ -144,6 +144,24 @@ class LineWriterStageSpec(testSystem: ActorSystem) extends TestKit(testSystem) w
     runStream(Source(data), stage) map :
       result =>
         result.map(_.size) should be(List(5, 3, 3))
+
+  it should "propagate the position in the encoded source stream" in :
+    val line = mock[SourceDataLine]
+    val stage = LineWriterStage(lineCreatorFunc(line))
+    val headerSource: Source[AudioEncodingStage.AudioData, NotUsed] =
+      Source.single(AudioEncodingStage.AudioStreamHeader(Format))
+    val chunkSource: Source[AudioEncodingStage.AudioData, NotUsed] =
+      Source(
+        List(
+          AudioEncodingStage.AudioChunk(ByteString("foo"), 123L),
+          AudioEncodingStage.AudioChunk(ByteString("bar"), 456L)
+        )
+      )
+    val streamSource = Source.combine(headerSource, chunkSource)(Concat(_))
+
+    streamSource.via(stage).runWith(Sink.seq) map :
+      result =>
+        result.map(_.sourcePosition) should be(List(123L, 456L))
 
   /**
     * Checks whether results with playback times are produced in case the

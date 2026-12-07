@@ -559,8 +559,8 @@ class AudioPlayerControllerActorSpec extends ScalaTestWithActorTestKit, AnyFlatS
 
   it should "publish playback progress objects for processed audio chunks" in :
     val playlist = createPlaylist(pending = 1, played = 0)
-    val chunk1 = LineWriterStage.PlayedAudioChunk(1000, 1.second)
-    val chunk2 = LineWriterStage.PlayedAudioChunk(2000, 2.seconds)
+    val chunk1 = LineWriterStage.PlayedAudioChunk(1000, 1.second, 4000L)
+    val chunk2 = LineWriterStage.PlayedAudioChunk(2000, 2.seconds, 9000L)
     val helper = new ControllerTestHelper
 
     helper.sendCommand(AudioPlayerCommands.SetPlaylist(playlist), expectPlayerCreation = true)
@@ -572,19 +572,19 @@ class AudioPlayerControllerActorSpec extends ScalaTestWithActorTestKit, AnyFlatS
     val config = helper.fetchAudioPlayerConfig()
     config.progressCallback(chunk1)
     helper.expectPlaybackProgress: progress =>
-      progress.bytesProcessed should be(chunk1.size)
+      progress.bytesProcessed should be(chunk1.sourcePosition)
       progress.playbackTime should be(chunk1.duration)
 
     config.progressCallback(chunk2)
     helper.expectPlaybackProgress: progress =>
-      progress.bytesProcessed should be(chunk1.size + chunk2.size)
+      progress.bytesProcessed should be(chunk2.sourcePosition)
       progress.playbackTime should be(chunk1.duration + chunk2.duration)
 
   it should "aggregate playback progress until the time delta reaches one second" in :
     val playlist = createPlaylist(pending = 1, played = 0)
-    val chunk1 = LineWriterStage.PlayedAudioChunk(1000, 500.millis)
-    val chunk2 = LineWriterStage.PlayedAudioChunk(2000, 500.millis)
-    val chunk3 = LineWriterStage.PlayedAudioChunk(3000, 1.second)
+    val chunk1 = LineWriterStage.PlayedAudioChunk(1000, 500.millis, 1000L)
+    val chunk2 = LineWriterStage.PlayedAudioChunk(2000, 500.millis, 3000L)
+    val chunk3 = LineWriterStage.PlayedAudioChunk(3000, 1.second, 6000L)
     val helper = new ControllerTestHelper
 
     helper.sendCommand(AudioPlayerCommands.SetPlaylist(playlist), expectPlayerCreation = true)
@@ -596,20 +596,20 @@ class AudioPlayerControllerActorSpec extends ScalaTestWithActorTestKit, AnyFlatS
     val config = helper.fetchAudioPlayerConfig()
     config.progressCallback(chunk1)
     helper.expectPlaybackProgress: progress =>
-      progress.bytesProcessed should be(chunk1.size)
+      progress.bytesProcessed should be(chunk1.sourcePosition)
       progress.playbackTime should be(chunk1.duration)
 
     config.progressCallback(chunk2)
     config.progressCallback(chunk3)
     helper.expectPlaybackProgress: progress =>
-      progress.bytesProcessed should be(chunk1.size + chunk2.size + chunk3.size)
+      progress.bytesProcessed should be(chunk3.sourcePosition)
       progress.playbackTime should be(chunk1.duration + chunk2.duration + chunk3.duration)
 
-  it should "add the configured playback offsets to the playback progress" in :
+  it should "include the playback position offset in the playback progress" in :
     val playlist = createPlaylist(pending = 1, played = 0)
     val PositionOffset = 5000L
     val TimeOffset = 1.second
-    val chunk = LineWriterStage.PlayedAudioChunk(1000, 250.millis)
+    val chunk = LineWriterStage.PlayedAudioChunk(1000, 250.millis, PositionOffset + 700L)
     val helper = new ControllerTestHelper
 
     helper.sendCommand(
@@ -624,7 +624,7 @@ class AudioPlayerControllerActorSpec extends ScalaTestWithActorTestKit, AnyFlatS
 
     helper.fetchAudioPlayerConfig().progressCallback(chunk)
     helper.expectPlaybackProgress: progress =>
-      progress.bytesProcessed should be(PositionOffset + chunk.size)
+      progress.bytesProcessed should be(chunk.sourcePosition)
       progress.playbackTime should be(TimeOffset + chunk.duration)
 
   it should "reset the playback progress counters when the next media file starts" in :
@@ -632,8 +632,8 @@ class AudioPlayerControllerActorSpec extends ScalaTestWithActorTestKit, AnyFlatS
       pendingSongs = List(songID(2), songID(3)),
       playedSongs = List(songID(1))
     )
-    val chunk1 = LineWriterStage.PlayedAudioChunk(1000, 250.millis)
-    val chunk2 = LineWriterStage.PlayedAudioChunk(1500, 300.millis)
+    val chunk1 = LineWriterStage.PlayedAudioChunk(1000, 250.millis, 1000L)
+    val chunk2 = LineWriterStage.PlayedAudioChunk(1500, 300.millis, 2500L)
     val helper = new ControllerTestHelper
 
     helper.sendCommand(AudioPlayerCommands.SetPlaylist(playlist), expectPlayerCreation = true)
@@ -646,7 +646,7 @@ class AudioPlayerControllerActorSpec extends ScalaTestWithActorTestKit, AnyFlatS
     val config = helper.fetchAudioPlayerConfig()
     config.progressCallback(chunk1)
     helper.expectPlaybackProgress: progress =>
-      progress.bytesProcessed should be(chunk1.size)
+      progress.bytesProcessed should be(chunk1.sourcePosition)
       progress.playbackTime should be(chunk1.duration)
 
     config.playlistCallback(AudioPlayerActor.PlaylistEvent.MediaFileEnded(songID(2)))
@@ -656,7 +656,7 @@ class AudioPlayerControllerActorSpec extends ScalaTestWithActorTestKit, AnyFlatS
     config.playlistCallback(AudioPlayerActor.PlaylistEvent.MediaFileStarted(songID(3), mock[KillSwitch]))
     config.progressCallback(chunk2)
     helper.expectPlaybackProgress: progress =>
-      progress.bytesProcessed should be(chunk2.size)
+      progress.bytesProcessed should be(chunk2.sourcePosition)
       progress.playbackTime should be(chunk2.duration)
 
   /**

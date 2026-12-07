@@ -252,19 +252,22 @@ object BufferedPlaylistSource:
     * written. If only parts of the source ended up in the buffer file, it is
     * -1.
     *
-    * @param source      the source
-    * @param url         the URL for this source
-    * @param startOffset the offset (in the overall playlist stream) where
-    *                    this source has started
-    * @param endOffset   the offset (in the overall playlist stream) where
-    *                    this source has ended; can be -1 if the source is
-    *                    still processed
+    * @param source       the source
+    * @param url          the URL for this source
+    * @param startOffset  the offset (in the overall playlist stream) where
+    *                     this source has started
+    * @param endOffset    the offset (in the overall playlist stream) where
+    *                     this source has ended; can be -1 if the source is
+    *                     still processed
+    * @param sourceOffset the offset in the encoded source stream where the
+    *                     data of this source starts
     * @tparam SRC the type to represent sources
     */
   private[stream] case class BufferedSource[SRC](source: SRC,
                                                  url: String,
                                                  startOffset: Long,
-                                                 endOffset: Long)
+                                                 endOffset: Long,
+                                                 sourceOffset: Long = 0L)
 
   /**
     * A data class used as output by [[FillBufferFlowStage]] that describes the
@@ -506,6 +509,7 @@ object BufferedPlaylistSource:
                     srcData._1,
                     resolvedSource.url,
                     bytesProcessed,
+                    resolvedSource.startOffset,
                     ignoreErrors = true
                   )
                 )
@@ -524,7 +528,7 @@ object BufferedPlaylistSource:
             log.info("Current source '{}' is complete: {}.", source, triedResult)
             val bufferedSource = triedResult.getOrElse(
               // Note: This case should actually not occur, since BufferedSink handles errors gracefully.
-              BufferedSource(source, streamSource.url, bytesProcessed, bytesProcessed)
+              BufferedSource(source, streamSource.url, bytesProcessed, bytesProcessed, streamSource.startOffset)
             )
             bytesProcessed = bufferedSource.endOffset
             sourcesInCurrentBufferFile = bufferedSource :: sourcesInCurrentBufferFile
@@ -583,7 +587,8 @@ object BufferedPlaylistSource:
             case Success(result) =>
               val (allSourcesInFile, nextFile) = correctSourcesInCurrentBufferFile(
                 sourcesInCurrentBufferFile.reverse,
-                currentSource.map(src => BufferedSource(src._1, src._2.url, bytesProcessed, -1)),
+                currentSource.map(src =>
+                  BufferedSource(src._1, src._2.url, bytesProcessed, -1, src._2.startOffset)),
                 bufferFileCount,
                 config.bufferFileSize
               )
@@ -742,7 +747,7 @@ object BufferedPlaylistSource:
 
           val bufferFileSource = config.bufferSourceFunc(bufferFile)
           val bufferFileSink = Sink.fromGraph(
-            new BridgeSink(bridgeActor, bufferFile, bufferFile.toString, 0, ignoreErrors = false)
+            new BridgeSink(bridgeActor, bufferFile, bufferFile.toString, 0, 0, ignoreErrors = false)
           )
           bufferFileSource.runWith(bufferFileSink).onComplete(onBufferFileComplete.invoke)
 
@@ -772,7 +777,7 @@ object BufferedPlaylistSource:
                   size,
                   sourceIndex,
                   promiseResult))
-                AudioStreamPlayerStage.AudioStreamSource(currentSource.url, source)
+                AudioStreamPlayerStage.AudioStreamSource(currentSource.url, source, currentSource.sourceOffset)
               }
             )
 
@@ -837,16 +842,19 @@ object BufferedPlaylistSource:
     * @param source       the source that is currently processed
     * @param url          the URL for the current source
     * @param startOffset  the start offset for the current source
+    * @param sourceOffset the offset in the encoded source stream where the
+    *                     data of the current source starts
     * @param system       the implicit actor system
     * @param ignoreErrors a flag whether to ignore an error from upstream; this
-    *                     is typically '''true''' when writing into a buffer
-    *                     file and '''false''' otherwise
+    *                     is typically **true** when writing into a buffer
+    *                     file and **false** otherwise
     * @tparam SRC the type to represent sources
     */
   private class BridgeSink[SRC](bridgeActor: ActorRef[SourceSinkBridgeCommand],
                                 source: SRC,
                                 url: String,
                                 startOffset: Long,
+                                sourceOffset: Long,
                                 ignoreErrors: Boolean)
                                (using system: ActorSystem[_])
     extends GraphStageWithMaterializedValue[SinkShape[ByteString], Future[BufferedSource[SRC]]]:
@@ -891,7 +899,7 @@ object BufferedPlaylistSource:
           pull(in)
 
         override def postStop(): Unit =
-          promiseMat.trySuccess(BufferedSource(source, url, startOffset, startOffset + bytesProcessed))
+          promiseMat.trySuccess(BufferedSource(source, url, startOffset, startOffset + bytesProcessed, sourceOffset))
 
         /**
           * A function that is invoked when the bridge actor sends a

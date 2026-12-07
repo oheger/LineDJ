@@ -44,6 +44,7 @@ class Mp3AudioStreamFactorySpec extends AnyFlatSpec with Matchers with OptionVal
     }.success
 
     playbackData.streamFactoryLimit should be(1048570)
+    playbackData.sourcePositionCorrection should be(10 * 1024L)
 
   "Mp3AudioStreamFactory" should "return a stream creator that can deal with MP3 files" in :
     checkAudioStreamCreator("test.mp3")

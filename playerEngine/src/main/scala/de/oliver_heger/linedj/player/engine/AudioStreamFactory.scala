@@ -49,13 +49,20 @@ object AudioStreamFactory:
     * Based on the information in this class, the encoding of audio data and
     * passing it to a line is possible.
     *
-    * @param streamCreator      the function to obtain the encoded stream
-    * @param streamFactoryLimit the number of bytes that should be
-    *                           available before calling the stream
-    *                           creator
+    * @param streamCreator             the function to obtain the encoded
+    *                                  stream
+    * @param streamFactoryLimit        the number of bytes that should be
+    *                                  available before calling the stream
+    *                                  creator
+    * @param sourcePositionCorrection  the number of bytes to subtract from the
+    *                                  raw byte count read from the source when
+    *                                  calculating the source position; this
+    *                                  compensates for read-ahead performed by a
+    *                                  decoder implementation
     */
   case class AudioStreamPlaybackData(streamCreator: AudioStreamCreator,
-                                     streamFactoryLimit: Int)
+                                     streamFactoryLimit: Int,
+                                     sourcePositionCorrection: Long = 0L)
 
   /**
     * A default instance for playback data which is returned by the default

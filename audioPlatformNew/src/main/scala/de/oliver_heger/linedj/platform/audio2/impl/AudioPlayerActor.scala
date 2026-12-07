@@ -242,7 +242,8 @@ object AudioPlayerActor:
           val optFileName = response.header[`Content-Disposition`].flatMap(_.params.get("filename"))
           AudioStreamPlayerStage.AudioStreamSource(
             optFileName.getOrElse(s"${entry.mediaFileID}.mp3"),
-            response.entity.dataBytes
+            response.entity.dataBytes,
+            entry.optOffset.getOrElse(0L)
           )
 
       /**

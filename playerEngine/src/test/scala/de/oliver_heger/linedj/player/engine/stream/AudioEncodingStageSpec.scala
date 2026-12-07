@@ -169,6 +169,50 @@ class AudioEncodingStageSpec(testSystem: ActorSystem) extends TestKit(testSystem
 
     runEncoding(ByteString(data))
 
+  it should "report the position in the encoded source stream" in :
+    val StartOffset = 4711L
+    val data = ByteString(generateData(20250111120000L, 3 * EncoderStreamChunkSize))
+    val source = Source(List(data))
+    val sink = Sink.fold[List[Long], AudioEncodingStage.AudioData](Nil) : (positions, elem) =>
+      elem match
+        case chunk: AudioEncodingStage.AudioChunk => chunk.sourcePosition :: positions
+        case _ => positions
+    val stage = new AudioEncodingStage(createPlaybackData(new LinkedBlockingQueue), InMemoryBufferSize, StartOffset)
+
+    source.via(stage).runWith(sink) map : positions =>
+      val orderedPositions = positions.reverse
+      orderedPositions should not be empty
+      orderedPositions.head should be < (StartOffset + data.size)
+      orderedPositions.sliding(2).foreach :
+        case List(pos1, pos2) => pos2 should be >= pos1
+        case _ => ()
+      orderedPositions.last should be(StartOffset + data.size)
+
+  it should "subtract the source position correction" in :
+    val StartOffset = 4711L
+    val Correction = 5000L
+    val data = ByteString(generateData(20260104173000L, 3 * EncoderStreamChunkSize))
+    val streamCreator: AudioStreamFactory.AudioStreamCreator = input =>
+      new DummyEncoderStream(input, new LinkedBlockingQueue[ReadData])
+    val playbackData = AudioStreamFactory.AudioStreamPlaybackData(
+      streamCreator = streamCreator,
+      streamFactoryLimit = StreamFactoryLimit,
+      sourcePositionCorrection = Correction)
+    val sink = Sink.fold[List[Long], AudioEncodingStage.AudioData](Nil) : (positions, elem) =>
+      elem match
+        case chunk: AudioEncodingStage.AudioChunk => chunk.sourcePosition :: positions
+        case _ => positions
+    val stage = new AudioEncodingStage(playbackData, InMemoryBufferSize, StartOffset)
+
+    Source(List(data)).via(stage).runWith(sink) map : positions =>
+      val orderedPositions = positions.reverse
+      orderedPositions should not be empty
+      orderedPositions.head should be(StartOffset)
+      orderedPositions.sliding(2).foreach :
+        case List(pos1, pos2) => pos2 should be >= pos1
+        case _ => ()
+      orderedPositions.last should be(StartOffset + data.size - Correction)
+
   it should "use the correct chunk size when reading from the encoded stream" in :
     val data = generateData(20240311213005L, 32767)
     val readQueue = new LinkedBlockingQueue[ReadData]
@@ -211,6 +255,43 @@ class AudioEncodingStageSpec(testSystem: ActorSystem) extends TestKit(testSystem
     source.via(stage).runWith(sink) map { streamResult =>
       val expectedData = ByteString(encodeBytes(chunk2)) ++ ByteString(encodeBytes(chunk3))
       val expectedResult = AggregatedAudioData(Some(ExpectedHeader), expectedData)
+      streamResult should be(expectedResult)
+    }
+
+  it should "retry empty reads during which no input was consumed" in :
+    val ZeroReads = 2
+    var remainingZeroReads = ZeroReads
+    val data = ByteString(generateData(20261207220000L, 3 * EncoderStreamChunkSize))
+    val streamCreator: AudioStreamFactory.AudioStreamCreator = input =>
+      new javax.sound.sampled.AudioInputStream(input, AudioStreamTestHelper.Format, 8192):
+        override def read(): Int =
+          throw UnsupportedOperationException("Unexpected invocation.")
+
+        override def read(b: Array[Byte]): Int =
+          if remainingZeroReads > 0 then
+            remainingZeroReads -= 1
+            0
+          else
+            val buffer = Array.ofDim[Byte](b.length)
+            val size = input.read(buffer)
+            if size < 0 then -1
+            else
+              val readData = if size < buffer.length then buffer.take(size) else buffer
+              val encodedBytes = encodeBytes(readData)
+              System.arraycopy(encodedBytes, 0, b, 0, encodedBytes.length)
+              encodedBytes.length
+
+        override def read(b: Array[Byte], off: Int, len: Int): Int =
+          throw UnsupportedOperationException("Unexpected invocation.")
+    val playbackData = AudioStreamFactory.AudioStreamPlaybackData(
+      streamCreator = streamCreator,
+      streamFactoryLimit = StreamFactoryLimit)
+    val sink = foldSink()
+    val stage = new AudioEncodingStage(playbackData, InMemoryBufferSize)
+
+    Source(List(data)).via(stage).runWith(sink) map { streamResult =>
+      val expectedResult = AggregatedAudioData(Some(ExpectedHeader),
+        ByteString(encodeBytes(data.toArray)))
       streamResult should be(expectedResult)
     }
 

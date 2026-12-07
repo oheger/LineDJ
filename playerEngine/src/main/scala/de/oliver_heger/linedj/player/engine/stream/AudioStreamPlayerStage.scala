@@ -41,13 +41,18 @@ object AudioStreamPlayerStage:
   /**
     * A data class to represent a source of an audio stream that can be played
     * using this stage. In addition to the actual source of the audio data,
-    * some additional metadata needs to be provided.
+    * some additional metadata needs to be provided. If playback is resumed at
+    * a position where it was previously interrupted, this position has to be
+    * provided here as start offset; this is needed by the encoding stage to
+    * compute correct offsets for playback progress events.
     *
-    * @param url    the URL of the audio stream
-    * @param source the source with the binary audio data
+    * @param url         the URL of the audio stream
+    * @param source      the source with the binary audio data
+    * @param startOffset the start offset where playback is resumed
     */
   case class AudioStreamSource(url: String,
-                               source: Source[ByteString, Any])
+                               source: Source[ByteString, Any],
+                               startOffset: Long = 0L)
 
   /**
     * Definition of a function that can resolve the source for an audio stream
@@ -255,7 +260,7 @@ object AudioStreamPlayerStage:
           playbackData.copy(streamFactoryLimit = overrideLimit)
         }
         val audioStreamSource = streamSource.source
-          .via(AudioEncodingStage(adjustedPlaybackData, config.inMemoryBufferSize))
+          .via(AudioEncodingStage(adjustedPlaybackData, config.inMemoryBufferSize, streamSource.startOffset))
           .via(PausePlaybackStage.pausePlaybackStage(config.optPauseActor))
           .via(LineWriterStage(config.optLineCreatorFunc, config.dispatcherName))
         appendOptionalKillSwitch(audioStreamSource, optKillSwitch)

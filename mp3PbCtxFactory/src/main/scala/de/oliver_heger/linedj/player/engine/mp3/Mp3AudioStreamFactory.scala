@@ -31,6 +31,16 @@ object Mp3AudioStreamFactory:
     * stream before the audio stream can be obtained.
     */
   private val Mp3StreamFactoryLimit = 1048570
+
+  /**
+    * Constant for the read-ahead of the MP3 decoder that has to be subtracted
+    * when calculating the position in the source stream. The jlayer decoder
+    * reads its input through an 8 KiB buffer and also keeps a complete frame.
+    * This value is intentionally slightly larger than this maximum read-ahead,
+    * so that a resumed playback rather repeats a small part of the audio than
+    * skips it.
+    */
+  private val SourcePositionCorrection = 10 * 1024
 end Mp3AudioStreamFactory
 
 /**
@@ -45,7 +55,8 @@ class Mp3AudioStreamFactory extends AudioStreamFactory:
   override def playbackDataFor(uri: String): Option[AudioStreamPlaybackData] =
     if AudioStreamFactory.isFileExtensionIgnoreCase(uri, FileExtension) then
       val playbackData = AudioStreamPlaybackData(streamCreator = createAudioStream,
-        streamFactoryLimit = Mp3StreamFactoryLimit)
+        streamFactoryLimit = Mp3StreamFactoryLimit,
+        sourcePositionCorrection = SourcePositionCorrection)
       Some(playbackData)
     else
       None

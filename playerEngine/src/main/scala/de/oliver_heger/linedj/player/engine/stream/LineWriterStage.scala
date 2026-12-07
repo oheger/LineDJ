@@ -56,10 +56,13 @@ object LineWriterStage:
     * writing it into the managed line. Instances of this class are the output
     * type of this [[GraphStage]].
     *
-    * @param size     the size of the chunk that was written
-    * @param duration the playback duration of this chunk
+    * @param size           the size of the chunk that was written
+    * @param duration       the playback duration of this chunk
+    * @param sourcePosition the position of this chunk in the source stream
     */
-  case class PlayedAudioChunk(size: Int, duration: FiniteDuration)
+  case class PlayedAudioChunk(size: Int,
+                              duration: FiniteDuration,
+                              sourcePosition: Long)
 
   /**
     * Creates a new instance of [[LineWriterStage]] that writes audio data into
@@ -152,7 +155,7 @@ class LineWriterStage private(optLineCreator: Option[LineCreatorFunc])
           case chunk: AudioEncodingStage.AudioChunk =>
             val playbackDuration = playAudio(chunk.data)
             val duration = optChunkDuration getOrElse playbackDuration
-            push(out, PlayedAudioChunk(chunk.data.size, duration))
+            push(out, PlayedAudioChunk(chunk.data.size, duration, chunk.sourcePosition))
     )
 
     setHandler(out, new OutHandler:

@@ -183,6 +183,29 @@ class BufferedPlaylistSourceSpec(testSystem: classic.ActorSystem) extends TestKi
       fillResults should contain only BufferFileWritten(expectedBufferedSources.reverse)
     }
 
+  it should "record the start offset of the sources in the encoded stream" in :
+    val bufferDir = createPathInDirectory("buffer")
+    val sourceData = IndexedSeq(ByteString("source1"), ByteString("source2 data"))
+    val startOffsets = IndexedSeq(4711L, 90210L)
+    val resolverFunc: AudioStreamPlayerStage.SourceResolverFunc[Int] = idx =>
+      Future.successful(AudioStreamPlayerStage.AudioStreamSource(sourceUrl(idx),
+        chunkedSource(sourceData(idx - 1), 4), startOffsets(idx - 1)))
+
+    val streamPlayerConfig = createStreamPlayerConfig(resolverFunc)
+    val bufferConfig = BufferedPlaylistSource.BufferedPlaylistSourceConfig(
+      streamPlayerConfig = streamPlayerConfig,
+      bufferFolder = bufferDir,
+      bufferFileSize = 65536
+    )
+    val sink = createFoldSink[BufferFileWritten[Int]]()
+    val source = Source(List(1, 2))
+    val stage = new BufferedPlaylistSource.FillBufferFlowStage(bufferConfig)
+
+    source.via(stage).runWith(sink) map : fillResults =>
+      val bufferedSources = fillResults.flatMap(_.sources)
+      bufferedSources.map(_.sourceOffset) should be(startOffsets)
+      bufferedSources.map(_.url) should be(IndexedSeq(sourceUrl(1), sourceUrl(2)))
+
   it should "skip a source if it cannot be resolved" in :
     val bufferDir = createPathInDirectory("buffer")
     val resolverFunc: AudioStreamPlayerStage.SourceResolverFunc[Int] = {
@@ -916,8 +939,8 @@ class BufferedPlaylistSourceSpec(testSystem: classic.ActorSystem) extends TestKi
       }.take(1)
 
     runBufferedStream(bufferConfig, sourceData.size) {
-      case AudioStreamPlayerStage.AudioStreamSource(url, source) if url == sourceUrl(2) =>
-        AudioStreamPlayerStage.AudioStreamSource(url, sourceSkipFn(source))
+      case AudioStreamPlayerStage.AudioStreamSource(url, source, offset) if url == sourceUrl(2) =>
+        AudioStreamPlayerStage.AudioStreamSource(url, sourceSkipFn(source), offset)
     } map { results =>
       chunkSizeFromSource.get() should be > 0
       val expectedResults = IndexedSeq(
@@ -965,8 +988,8 @@ class BufferedPlaylistSourceSpec(testSystem: classic.ActorSystem) extends TestKi
       }.take(1)
 
     runBufferedStream(bufferConfig, sourceData.size) {
-      case AudioStreamPlayerStage.AudioStreamSource(url, source) if url == sourceUrl(2) =>
-        AudioStreamPlayerStage.AudioStreamSource(url, sourceSkipFn(source))
+      case AudioStreamPlayerStage.AudioStreamSource(url, source, offset) if url == sourceUrl(2) =>
+        AudioStreamPlayerStage.AudioStreamSource(url, sourceSkipFn(source), offset)
     } map { results =>
       chunkSizeFromSource.get() should be > 0
       val expectedResults = IndexedSeq(
@@ -1003,8 +1026,8 @@ class BufferedPlaylistSourceSpec(testSystem: classic.ActorSystem) extends TestKi
       }.take(1)
 
     runBufferedStream(bufferConfig, sourceData.size) {
-      case AudioStreamPlayerStage.AudioStreamSource(url, source) if url == sourceUrl(2) =>
-        AudioStreamPlayerStage.AudioStreamSource(url, sourceSkipFn(source))
+      case AudioStreamPlayerStage.AudioStreamSource(url, source, offset) if url == sourceUrl(2) =>
+        AudioStreamPlayerStage.AudioStreamSource(url, sourceSkipFn(source), offset)
     } map { results =>
       chunkSizeFromSource.get() should be > 0
       val expectedResults = IndexedSeq(
@@ -1131,8 +1154,8 @@ class BufferedPlaylistSourceSpec(testSystem: classic.ActorSystem) extends TestKi
       source.take(1)
 
     runBufferedStream(bufferConfig, sourceData.size) {
-      case AudioStreamPlayerStage.AudioStreamSource(url, source) if url == sourceUrl(2) =>
-        AudioStreamPlayerStage.AudioStreamSource(url, sourceSkipFn(source))
+      case AudioStreamPlayerStage.AudioStreamSource(url, source, offset) if url == sourceUrl(2) =>
+        AudioStreamPlayerStage.AudioStreamSource(url, sourceSkipFn(source), offset)
     } map { _ =>
       forAll((1 to 9).toList) { idx =>
         val expectedDeleteFile = s"buffer0$idx.dat"
