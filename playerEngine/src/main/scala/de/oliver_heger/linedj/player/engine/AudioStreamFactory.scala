@@ -32,6 +32,23 @@ object AudioStreamFactory:
   type AudioStreamCreator = InputStream => AudioInputStream
 
   /**
+    * Definition of a function type that determines the current position in the
+    * encoded source stream of an [[AudioInputStream]]. A decoder implementation
+    * can provide such a function if it is able to report the position
+    * accurately, for instance based on the sizes of the frames it has decoded.
+    * The returned position is relative to the beginning of the stream passed to
+    * the creator.
+    */
+  type SourcePositionFunc = AudioInputStream => Option[Long]
+
+  /**
+    * A [[SourcePositionFunc]] that does not provide a position. If it is used,
+    * the position is calculated based on the number of bytes read from the
+    * source stream.
+    */
+  final val NoSourcePosition: SourcePositionFunc = _ => None
+
+  /**
     * A default [[AudioStreamCreator]] function that uses Java's
     * [[AudioSystem]] class to obtain an [[AudioInputStream]] for a given
     * stream. This implementation works if the passed in stream contains audio
@@ -49,20 +66,17 @@ object AudioStreamFactory:
     * Based on the information in this class, the encoding of audio data and
     * passing it to a line is possible.
     *
-    * @param streamCreator             the function to obtain the encoded
-    *                                  stream
-    * @param streamFactoryLimit        the number of bytes that should be
-    *                                  available before calling the stream
-    *                                  creator
-    * @param sourcePositionCorrection  the number of bytes to subtract from the
-    *                                  raw byte count read from the source when
-    *                                  calculating the source position; this
-    *                                  compensates for read-ahead performed by a
-    *                                  decoder implementation
+    * @param streamCreator      the function to obtain the encoded stream
+    * @param streamFactoryLimit the number of bytes that should be available
+    *                           before calling the stream creator
+    * @param sourcePositionFunc the optional function to determine the current
+    *                           position in the source stream; if it returns no
+    *                           position, the number of bytes read from the
+    *                           source is used instead
     */
   case class AudioStreamPlaybackData(streamCreator: AudioStreamCreator,
                                      streamFactoryLimit: Int,
-                                     sourcePositionCorrection: Long = 0L)
+                                     sourcePositionFunc: SourcePositionFunc = NoSourcePosition)
 
   /**
     * A default instance for playback data which is returned by the default

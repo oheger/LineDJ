@@ -87,9 +87,11 @@ end AudioEncodingStage
   * and the position of this data in the encoded source stream. The latter is
   * needed to produce correct playback progress events. If playback is resumed,
   * the corresponding start offset needs to be added to these positions (since
-  * they are computed based on the bytes that flow through this state).
-  * Therefore, the start offset can be passed as a parameter to the
-  * constructor.
+  * they are relative to the data that flow through this state). Therefore, the
+  * start offset can be passed as a parameter to the constructor. The position
+  * is determined via the [[AudioStreamFactory.SourcePositionFunc]] of the
+  * playback data if available; otherwise, it is based on the number of bytes
+  * read from the source.
   *
   * The stage manages a buffer with audio data obtained from upstream. Only if 
   * this buffer is sufficiently filled (what this means exactly depends on the
@@ -186,9 +188,9 @@ class AudioEncodingStage(playbackData: AudioStreamFactory.AudioStreamPlaybackDat
               val size = stream.read(buffer)
               if size > 0 then
                 emptyReadCount = 0
-                val consumed = math.max(0L, dataStream.bytesConsumed -
-                  playbackData.sourcePositionCorrection)
-                push(out, AudioChunk(ByteString.fromArray(buffer, 0, size), startOffset + consumed))
+                val position = playbackData.sourcePositionFunc(stream)
+                  .getOrElse(dataStream.bytesConsumed)
+                push(out, AudioChunk(ByteString.fromArray(buffer, 0, size), startOffset + position))
               else if dataStream.bytesConsumed == consumedBeforeRead && emptyReadCount < MaxEmptyReads then
                 // An empty read during which the decoder did not consume any
                 // input is not necessarily an error: decoders for compressed

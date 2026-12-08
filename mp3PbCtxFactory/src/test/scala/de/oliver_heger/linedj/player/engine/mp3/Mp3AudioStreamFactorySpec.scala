@@ -41,10 +41,19 @@ class Mp3AudioStreamFactorySpec extends AnyFlatSpec with Matchers with OptionVal
       format.getSampleSizeInBits should be(16)
       format.getSampleRate should be(16000.0)
       format.getChannels should be(1)
+
+      playbackData.sourcePositionFunc(stream) should be(Some(0L))
+      val buffer = new Array[Byte](4096)
+      var optPosition = Option.empty[Long]
+      var readCount = 0
+      while optPosition.forall(_ == 0L) && readCount < 10 do
+        stream.read(buffer) should be > 0
+        optPosition = playbackData.sourcePositionFunc(stream)
+        readCount += 1
+      optPosition.value should be > 0L
     }.success
 
     playbackData.streamFactoryLimit should be(1048570)
-    playbackData.sourcePositionCorrection should be(10 * 1024L)
 
   "Mp3AudioStreamFactory" should "return a stream creator that can deal with MP3 files" in :
     checkAudioStreamCreator("test.mp3")

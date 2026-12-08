@@ -188,16 +188,18 @@ class AudioEncodingStageSpec(testSystem: ActorSystem) extends TestKit(testSystem
         case _ => ()
       orderedPositions.last should be(StartOffset + data.size)
 
-  it should "subtract the source position correction" in :
+  it should "use the position provided by the source position function" in :
     val StartOffset = 4711L
-    val Correction = 5000L
+    val Position = 5000L
     val data = ByteString(generateData(20260104173000L, 3 * EncoderStreamChunkSize))
     val streamCreator: AudioStreamFactory.AudioStreamCreator = input =>
       new DummyEncoderStream(input, new LinkedBlockingQueue[ReadData])
+    val sourcePositionFunc: AudioStreamFactory.SourcePositionFunc = _ => Some(Position)
     val playbackData = AudioStreamFactory.AudioStreamPlaybackData(
       streamCreator = streamCreator,
       streamFactoryLimit = StreamFactoryLimit,
-      sourcePositionCorrection = Correction)
+      sourcePositionFunc = sourcePositionFunc
+    )
     val sink = Sink.fold[List[Long], AudioEncodingStage.AudioData](Nil) : (positions, elem) =>
       elem match
         case chunk: AudioEncodingStage.AudioChunk => chunk.sourcePosition :: positions
@@ -205,13 +207,8 @@ class AudioEncodingStageSpec(testSystem: ActorSystem) extends TestKit(testSystem
     val stage = new AudioEncodingStage(playbackData, InMemoryBufferSize, StartOffset)
 
     Source(List(data)).via(stage).runWith(sink) map : positions =>
-      val orderedPositions = positions.reverse
-      orderedPositions should not be empty
-      orderedPositions.head should be(StartOffset)
-      orderedPositions.sliding(2).foreach :
-        case List(pos1, pos2) => pos2 should be >= pos1
-        case _ => ()
-      orderedPositions.last should be(StartOffset + data.size - Correction)
+      positions should not be empty
+      positions.distinct should be(List(StartOffset + Position))
 
   it should "use the correct chunk size when reading from the encoded stream" in :
     val data = generateData(20240311213005L, 32767)
