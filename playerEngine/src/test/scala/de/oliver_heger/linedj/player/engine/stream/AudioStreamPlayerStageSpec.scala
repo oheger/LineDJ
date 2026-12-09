@@ -16,7 +16,7 @@
 
 package de.oliver_heger.linedj.player.engine.stream
 
-import de.oliver_heger.linedj.player.engine.{AsyncAudioStreamFactory, AudioStreamFactory}
+import de.oliver_heger.linedj.player.engine.{AsyncAudioStreamFactory, AudioStreamFactory, PlaybackOffset}
 import org.apache.pekko.{Done, actor as classic}
 import org.apache.pekko.actor.typed.ActorRef
 import org.apache.pekko.actor.typed.scaladsl.adapter.*
@@ -170,7 +170,8 @@ class AudioStreamPlayerStageSpec(testSystem: classic.ActorSystem) extends TestKi
     */
   private case class AudioSourceData(content: Array[Byte],
                                      line: SourceDataLine,
-                                     lineData: AtomicReference[ByteString]):
+                                     lineData: AtomicReference[ByteString],
+                                     startOffset: PlaybackOffset = PlaybackOffset.Zero):
     /**
       * Checks whether the line for this audio source received the expected
       * data.
@@ -199,6 +200,16 @@ class AudioStreamPlayerStageSpec(testSystem: classic.ActorSystem) extends TestKi
       .runPlaylistStream(List("source1", "anotherSource"))
       .expectResult("source1")
       .expectResult("anotherSource")
+
+  it should "drop decoded bytes when playback is resumed at a decoded position" in :
+    val SourceName = "sourceWithDecodedOffset"
+    val SourceSize = 25000
+    val Offset = 12000L
+    val helper = new StreamPlayerStageTestHelper
+
+    helper.addAudioSource(SourceName, SourceSize, PlaybackOffset.decodedPosition(Offset))
+      .runPlaylistStream(List(SourceName))
+      .expectResultWithDecodedOffset(SourceName, Offset)
 
   it should "correctly configure the encoding stage" in :
     val SourceName = "sourceWithInvalidSettings"
@@ -408,14 +419,17 @@ class AudioStreamPlayerStageSpec(testSystem: classic.ActorSystem) extends TestKi
     /**
       * Adds a test audio source that can be part of a playlist stream.
       *
-      * @param name the name of the audio source
-      * @param size the size of this source
+      * @param name        the name of the audio source
+      * @param size        the size of this source
+      * @param startOffset the offset where playback of this source is resumed
       * @return this test helper
       */
-    def addAudioSource(name: String, size: Int): StreamPlayerStageTestHelper =
+    def addAudioSource(name: String,
+                       size: Int,
+                       startOffset: PlaybackOffset = PlaybackOffset.Zero): StreamPlayerStageTestHelper =
       val content = random.nextBytes(size)
       val (line, lineData) = createLine()
-      audioSourceData += name -> AudioSourceData(content, line, lineData)
+      audioSourceData += name -> AudioSourceData(content, line, lineData, startOffset)
       this
 
     /**
@@ -534,6 +548,23 @@ class AudioStreamPlayerStageSpec(testSystem: classic.ActorSystem) extends TestKi
 
       val expectedSize = AudioStreamTestHelper.encodeBytes(audioSourceData(name).content).length
       playedChunks.totalSize should be(expectedSize)
+      this
+
+    /**
+      * Checks the result for a source whose playback was resumed at a decoded
+      * position. In this case, the beginning of the decoded stream has been
+      * dropped, so the written data is expected to be the encoded source
+      * content without the first bytes of the given offset.
+      *
+      * @param name   the expected source name
+      * @param offset the decoded offset where playback was resumed
+      * @return this test helper
+      */
+    def expectResultWithDecodedOffset(name: String, offset: Long): StreamPlayerStageTestHelper =
+      val playedChunks = nextResult(Some(name)).value
+      val expectedData = AudioStreamTestHelper.encodeBytes(audioSourceData(name).content).drop(offset.toInt)
+      playedChunks.totalSize should be(expectedData.length)
+      audioSourceData(name).lineData.get().toArray should be(expectedData)
       this
 
     /**
@@ -674,10 +705,12 @@ class AudioStreamPlayerStageSpec(testSystem: classic.ActorSystem) extends TestKi
       if name == ResolveErrorSource then
         Future.failed(new IllegalArgumentException(ResolveErrorMessage))
       else
-        val data = audioSourceData.get(name).map(src => ByteString(src.content)).getOrElse(ByteString("DummyData"))
+        val sourceData = audioSourceData.get(name)
+        val data = sourceData.map(src => ByteString(src.content)).getOrElse(ByteString("DummyData"))
         val source = Source(data.grouped(SourceChunkSize).toList)
         val delayedSource = if withDelay then source.delay(50.millis) else source
-        Future.successful(AudioStreamPlayerStage.AudioStreamSource(name, delayedSource))
+        val startOffset = sourceData.map(_.startOffset).getOrElse(PlaybackOffset.Zero)
+        Future.successful(AudioStreamPlayerStage.AudioStreamSource(name, delayedSource, startOffset))
 
     /**
       * Creates a [[Sink]] for a given audio source. This is used as the sink

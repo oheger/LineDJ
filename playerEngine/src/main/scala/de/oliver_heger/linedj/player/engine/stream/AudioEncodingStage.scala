@@ -17,7 +17,7 @@
 package de.oliver_heger.linedj.player.engine.stream
 
 import de.oliver_heger.linedj.io.DynamicInputStream
-import de.oliver_heger.linedj.player.engine.AudioStreamFactory
+import de.oliver_heger.linedj.player.engine.{AudioStreamFactory, PlaybackOffset, PlaybackOffsetType}
 import de.oliver_heger.linedj.player.engine.stream.AudioEncodingStage.{AudioChunk, AudioData, AudioStreamHeader, MaxEmptyReads}
 import org.apache.pekko.stream.stage.{GraphStage, GraphStageLogic, InHandler, OutHandler, StageLogging}
 import org.apache.pekko.stream.{Attributes, FlowShape, Inlet, Outlet}
@@ -63,7 +63,7 @@ object AudioEncodingStage:
     * @param data           the actual audio data
     * @param sourcePosition the position in the source stream of this chunk
     */
-  final case class AudioChunk(data: ByteString, sourcePosition: Long)
+  final case class AudioChunk(data: ByteString, sourcePosition: PlaybackOffset)
 
   /**
     * Definition for the type of the objects sent through an audio stream. This
@@ -90,8 +90,10 @@ end AudioEncodingStage
   * they are relative to the data that flow through this state). Therefore, the
   * start offset can be passed as a parameter to the constructor. The position
   * is determined via the [[AudioStreamFactory.SourcePositionFunc]] of the
-  * playback data if available; otherwise, it is based on the number of bytes
-  * read from the source.
+  * playback data if available; otherwise, it is based on the number of decoded
+  * bytes produced by this stage. In the latter case, playback has to start at
+  * the beginning of the source, since the decoded position refers to the start
+  * of the decoded stream.
   *
   * The stage manages a buffer with audio data obtained from upstream. Only if 
   * this buffer is sufficiently filled (what this means exactly depends on the
@@ -101,11 +103,13 @@ end AudioEncodingStage
   *
   * @param playbackData       information how to encode and play the audio data
   * @param inMemoryBufferSize the size of the buffer in memory
-  * @param startOffset        the start offset where playback is resumed
+  * @param startOffset        the start offset where playback is resumed; for a
+  *                           byte position, the value is added to the positions
+  *                           reported by the source position function
   */
 class AudioEncodingStage(playbackData: AudioStreamFactory.AudioStreamPlaybackData,
                          inMemoryBufferSize: Int = DefaultInMemoryBufferSize,
-                         startOffset: Long = 0L)
+                         startOffset: PlaybackOffset = PlaybackOffset.Zero)
   extends GraphStage[FlowShape[ByteString, AudioData]]:
   private val in = Inlet[ByteString]("AudioEncoding.in")
   private val out = Outlet[AudioData]("AudioEncoding.out")
@@ -141,6 +145,13 @@ class AudioEncodingStage(playbackData: AudioStreamFactory.AudioStreamPlaybackDat
         * The number of consecutive empty reads from the encoder stream.
         */
       private var emptyReadCount = 0
+
+      /**
+        * A counter for the decoded bytes that have been produced so far. It is
+        * used to determine the playback position if the audio stream factory
+        * cannot provide an exact position in the compressed source stream.
+        */
+      private var decodedBytes = 0L
 
       override def preStart(): Unit =
         super.preStart()
@@ -188,9 +199,16 @@ class AudioEncodingStage(playbackData: AudioStreamFactory.AudioStreamPlaybackDat
               val size = stream.read(buffer)
               if size > 0 then
                 emptyReadCount = 0
-                val position = playbackData.sourcePositionFunc(stream)
-                  .getOrElse(dataStream.bytesConsumed)
-                push(out, AudioChunk(ByteString.fromArray(buffer, 0, size), startOffset + position))
+                val position = playbackData.sourcePositionFunc(stream) match
+                  case Some(bytePosition) =>
+                    val startValue = startOffset.offsetType match
+                      case PlaybackOffsetType.BytePosition => startOffset.value
+                      case PlaybackOffsetType.DecodedPosition => 0L
+                    PlaybackOffset.bytePosition(startValue + bytePosition)
+                  case None =>
+                    PlaybackOffset.decodedPosition(decodedBytes)
+                decodedBytes += size
+                push(out, AudioChunk(ByteString.fromArray(buffer, 0, size), position))
               else if dataStream.bytesConsumed == consumedBeforeRead && emptyReadCount < MaxEmptyReads then
                 // An empty read during which the decoder did not consume any
                 // input is not necessarily an error: decoders for compressed

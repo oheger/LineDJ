@@ -19,6 +19,7 @@ package de.oliver_heger.linedj.platform.audio.playlist.persistence
 import de.oliver_heger.linedj.platform.audio2.playlist.{Playlist, PlaylistService}
 import de.oliver_heger.linedj.platform.audio2.{AudioPlayerCommands, AudioPlayerState, PlaybackProgress}
 import de.oliver_heger.linedj.platform.comm.MessageBus
+import de.oliver_heger.linedj.player.engine.PlaybackOffset
 import de.oliver_heger.linedj.shared.actors.ActorFactory
 import org.apache.pekko.Done
 import org.apache.pekko.actor.Actor.Receive
@@ -118,11 +119,11 @@ object PlaylistSaveActor:
       * persisted playlist.
       *
       * @param playlist       the current [[Playlist]] object
-      * @param positionOffset the position (in bytes) of the first song
+      * @param positionOffset the position of the first song
       * @param timeOffset     the time offset into the first song
       */
     case PlaylistChanged(playlist: Playlist,
-                         positionOffset: Long,
+                         positionOffset: PlaybackOffset,
                          timeOffset: FiniteDuration)
 
     /**
@@ -137,10 +138,10 @@ object PlaylistSaveActor:
       * A command to notify the actor about a playback progress event. This
       * means that some part of the current song in the playlist was played.
       *
-      * @param positionOffset the position (in bytes) that was played
+      * @param positionOffset the position that was played
       * @param timeOffset     the time that was played
       */
-    case PlaybackProgress(positionOffset: Long,
+    case PlaybackProgress(positionOffset: PlaybackOffset,
                           timeOffset: FiniteDuration)
 
     /**

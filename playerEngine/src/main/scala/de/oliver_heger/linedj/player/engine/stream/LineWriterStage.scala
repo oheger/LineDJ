@@ -16,7 +16,7 @@
 
 package de.oliver_heger.linedj.player.engine.stream
 
-import de.oliver_heger.linedj.player.engine.AudioStreamFactory
+import de.oliver_heger.linedj.player.engine.{AudioStreamFactory, PlaybackOffset}
 import de.oliver_heger.linedj.player.engine.stream.LineWriterStage.{LineCreatorFunc, PlayedAudioChunk, calculateChunkDuration}
 import org.apache.pekko.NotUsed
 import org.apache.pekko.stream.stage.{GraphStage, GraphStageLogic, InHandler, OutHandler}
@@ -62,7 +62,7 @@ object LineWriterStage:
     */
   case class PlayedAudioChunk(size: Int,
                               duration: FiniteDuration,
-                              sourcePosition: Long)
+                              sourcePosition: PlaybackOffset)
 
   /**
     * Creates a new instance of [[LineWriterStage]] that writes audio data into

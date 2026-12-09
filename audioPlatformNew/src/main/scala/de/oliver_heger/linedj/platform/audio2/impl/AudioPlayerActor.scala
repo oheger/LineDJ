@@ -18,7 +18,7 @@ package de.oliver_heger.linedj.platform.audio2.impl
 
 import de.oliver_heger.linedj.platform.archiveclient.ArchiveService
 import de.oliver_heger.linedj.player.engine.stream.{AudioStreamPlayerStage, BufferedPlaylistSource, LineWriterStage, PausePlaybackStage}
-import de.oliver_heger.linedj.player.engine.{AsyncAudioStreamFactory, AudioStreamFactory}
+import de.oliver_heger.linedj.player.engine.{AsyncAudioStreamFactory, AudioStreamFactory, PlaybackOffset, PlaybackOffsetType}
 import org.apache.pekko.Done
 import org.apache.pekko.actor as classics
 import org.apache.pekko.actor.typed.Behavior
@@ -54,11 +54,11 @@ object AudioPlayerActor:
       * no effect.
       *
       * @param mediaFileID the ID of the file to be appended
-      * @param optOffset   an optional offset (in bytes) in the media file at
-      *                    which playback should start; this can be used to
-      *                    resume playback of a playlist at a previous position
+      * @param optOffset   an optional offset in the media file at which
+      *                    playback should start; this can be used to resume
+      *                    playback of a playlist at a previous position
       */
-    case AppendToPlaylist(mediaFileID: String, optOffset: Option[Long] = None)
+    case AppendToPlaylist(mediaFileID: String, optOffset: Option[PlaybackOffset] = None)
 
     /**
       * A command to start playback if it has been paused.
@@ -92,11 +92,11 @@ object AudioPlayerActor:
     * specific position.
     *
     * @param mediaFileID the ID of the media file
-    * @param optOffset   an optional offset (in bytes) at which playback of
-    *                    the media file should start
+    * @param optOffset   an optional offset at which playback of the media file
+    *                    should start
     */
   final case class PlaylistEntry(mediaFileID: String,
-                                 optOffset: Option[Long] = None)
+                                 optOffset: Option[PlaybackOffset] = None)
 
   /**
     * An enumeration class defining the lifecycle events of media files in the
@@ -228,22 +228,26 @@ object AudioPlayerActor:
       /**
         * Returns a source for the next media file in the playlist. This 
         * function requests the media file of the given playlist entry from the
-        * archive service. If an offset is defined for the entry, it is passed
-        * to the archive server as well, so that playback starts at this
-        * position.
+        * archive service. If a byte offset is defined for the entry, it is
+        * passed to the archive server as well, so that playback starts at this
+        * position. A decoded offset cannot be handled by the archive; in this
+        * case, the whole file is requested, and the encoding stage drops the
+        * decoded part that has already been played.
         *
         * @param entry the entry with the media file to be played next
         * @return an object with the content of this media file
         */
       def resolveAudioSource(entry: PlaylistEntry): Future[AudioStreamPlayerStage.AudioStreamSource] =
-        val offsetSuffix = entry.optOffset.fold("")(offset => s"&offset=$offset")
+        val offsetSuffix = entry.optOffset match
+          case Some(PlaybackOffset(value, PlaybackOffsetType.BytePosition)) => s"&offset=$value"
+          case _ => ""
         val requestUri = ArchiveDownloadURIPrefix + entry.mediaFileID + ArchiveDownloadURISuffix + offsetSuffix
         config.archiveService.sendRequest(HttpRequest(uri = requestUri)).map: response =>
           val optFileName = response.header[`Content-Disposition`].flatMap(_.params.get("filename"))
           AudioStreamPlayerStage.AudioStreamSource(
             optFileName.getOrElse(s"${entry.mediaFileID}.mp3"),
             response.entity.dataBytes,
-            entry.optOffset.getOrElse(0L)
+            entry.optOffset.getOrElse(PlaybackOffset.Zero)
           )
 
       /**

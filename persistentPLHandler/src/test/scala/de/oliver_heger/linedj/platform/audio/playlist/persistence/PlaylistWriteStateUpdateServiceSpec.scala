@@ -20,6 +20,7 @@ import de.oliver_heger.linedj.FileTestHelper
 import de.oliver_heger.linedj.platform.audio2.impl.PlaylistServiceImpl
 import de.oliver_heger.linedj.platform.audio2.playlist.{Playlist, PlaylistService}
 import de.oliver_heger.linedj.platform.audio2.{AudioPlayerCommands, AudioPlayerState}
+import de.oliver_heger.linedj.player.engine.PlaybackOffset
 import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.stream.IOResult
 import org.apache.pekko.stream.scaladsl.{FileIO, Source}
@@ -60,8 +61,8 @@ object PlaylistWriteStateUpdateServiceSpec:
   /** A state that is already initialized with a playlist. */
   private val StateWithPlaylist = PlaylistWriteStateUpdateServiceImpl.InitialState.copy(
     initialPlaylist = Some(InitialPlayerState.playlist),
-    currentPosition = PlaylistModel.CurrentPlaylistPosition(InitialPlaylistIndex, 0, 0),
-    updatedPosition = PlaylistModel.CurrentPlaylistPosition(InitialPlaylistIndex, 1000, 20)
+    currentPosition = PlaylistModel.CurrentPlaylistPosition(InitialPlaylistIndex, PlaybackOffset.Zero, 0),
+    updatedPosition = PlaylistModel.CurrentPlaylistPosition(InitialPlaylistIndex, PlaybackOffset.bytePosition(1000), 20)
   )
 
   /** The default configuration for write operations. */
@@ -267,7 +268,7 @@ class PlaylistWriteStateUpdateServiceSpec(testSystem: ActorSystem) extends TestK
 
     state.initialPlaylist shouldBe empty
     state.playlistSeqNo shouldBe empty
-    state.currentPosition should be(PlaylistModel.CurrentPlaylistPosition(0, 0, 0))
+    state.currentPosition should be(PlaylistModel.CurrentPlaylistPosition(0, PlaybackOffset.Zero, 0))
     state.updatedPosition should be(state.currentPosition)
     state.pendingWriteOperations should have size 0
     state.writesToTrigger should have size 0
@@ -279,7 +280,7 @@ class PlaylistWriteStateUpdateServiceSpec(testSystem: ActorSystem) extends TestK
     val playlist = mock[Playlist]
     val plService = mockPlaylistService()
     val PlaylistSize = 28
-    val PositionOffset = 20261019229943L
+    val PositionOffset = PlaybackOffset.bytePosition(20261019229943L)
     val TimeOffset = 215848
     when(plService.currentIndex(playlist)).thenReturn(None)
     when(plService.size(playlist)).thenReturn(PlaylistSize)
@@ -295,7 +296,7 @@ class PlaylistWriteStateUpdateServiceSpec(testSystem: ActorSystem) extends TestK
     val playlist = mock[Playlist]
     val plService = mockPlaylistService()
     val Index = 11
-    val PositionOffset = 20261019220517L
+    val PositionOffset = PlaybackOffset.bytePosition(20261019220517L)
     val TimeOffset = 220447
     when(plService.currentIndex(playlist)).thenReturn(Some(Index))
 
@@ -317,7 +318,7 @@ class PlaylistWriteStateUpdateServiceSpec(testSystem: ActorSystem) extends TestK
       .copy(initialPlaylist = Some(mock[Playlist]))
 
     val next = modifyState(
-      PlaylistWriteStateUpdateServiceImpl.initPlaylist(plService, mock[Playlist], 20261019220712L, 221036.seconds),
+      PlaylistWriteStateUpdateServiceImpl.initPlaylist(plService, mock[Playlist], PlaybackOffset.bytePosition(20261019220712L), 221036.seconds),
       state
     )
     next should be theSameInstanceAs state
@@ -349,7 +350,7 @@ class PlaylistWriteStateUpdateServiceSpec(testSystem: ActorSystem) extends TestK
     )
 
     checkPersistedPlaylist(next, AudioPlayerCommands.SetPlaylist(playerState.playlist))
-    next.updatedPosition should be(PlaylistModel.CurrentPlaylistPosition(InitialPlaylistIndex + 1, 0, 0))
+    next.updatedPosition should be(PlaylistModel.CurrentPlaylistPosition(InitialPlaylistIndex + 1, PlaybackOffset.Zero, 0))
     next.playlistSeqNo should be(Some(2))
 
   it should "ignore a player event if a close request is pending" in :
@@ -414,7 +415,7 @@ class PlaylistWriteStateUpdateServiceSpec(testSystem: ActorSystem) extends TestK
     )
 
     checkPersistedPlaylist(next, AudioPlayerCommands.SetPlaylist(playerState.playlist))
-    next.updatedPosition should be(PlaylistModel.CurrentPlaylistPosition(InitialPlaylistIndex + 1, 0, 0))
+    next.updatedPosition should be(PlaylistModel.CurrentPlaylistPosition(InitialPlaylistIndex + 1, PlaybackOffset.Zero, 0))
     next.playlistSeqNo should be(Some(playerState.playlistSeqNo))
 
   it should "not trigger a playlist write operation if the init playlist stays the same" in :
@@ -538,7 +539,7 @@ class PlaylistWriteStateUpdateServiceSpec(testSystem: ActorSystem) extends TestK
     next.pendingWriteOperations(PathPlaylist) should be(mapPending(PathPlaylist))
 
   it should "not trigger a position write if the auto save interval is not reached" in :
-    val PosOffset = 20261020214017L
+    val PosOffset = PlaybackOffset.bytePosition(20261020214017L)
     val TimeOffset = WriteConfig.autoSaveInterval.toSeconds - 1
 
     val next = modifyState(
@@ -556,7 +557,7 @@ class PlaylistWriteStateUpdateServiceSpec(testSystem: ActorSystem) extends TestK
 
   it should "ignore a progress event if there is no initial playlist" in :
     val next = modifyState(
-      PlaylistWriteStateUpdateServiceImpl.playbackProgress(saveService(), 20261020214114L, 42.seconds, WriteConfig)
+      PlaylistWriteStateUpdateServiceImpl.playbackProgress(saveService(), PlaybackOffset.bytePosition(20261020214114L), 42.seconds, WriteConfig)
     )
 
     next should be theSameInstanceAs PlaylistWriteStateUpdateServiceImpl.InitialState
@@ -565,14 +566,14 @@ class PlaylistWriteStateUpdateServiceSpec(testSystem: ActorSystem) extends TestK
     val state = StateWithPlaylist.copy(closeRequested = true)
 
     val next = modifyState(
-      PlaylistWriteStateUpdateServiceImpl.playbackProgress(saveService(), 20261020214333L, 24.seconds, WriteConfig),
+      PlaylistWriteStateUpdateServiceImpl.playbackProgress(saveService(), PlaybackOffset.bytePosition(20261020214333L), 24.seconds, WriteConfig),
       state
     )
 
     next should be theSameInstanceAs state
 
   it should "trigger a position write if the auto interval is reached" in :
-    val PosOffset = 20261020214419L
+    val PosOffset = PlaybackOffset.bytePosition(20261020214419L)
     val TimeOffset = WriteConfig.autoSaveInterval
     val playerState = createPlayerState(InitialPlaylistSize + 1)
     val expPlaylist = AudioPlayerCommands.SetPlaylist(
@@ -606,7 +607,7 @@ class PlaylistWriteStateUpdateServiceSpec(testSystem: ActorSystem) extends TestK
     val next = modifyState(
       PlaylistWriteStateUpdateServiceImpl.playbackProgress(
         saveService(),
-        20261020214944L,
+        PlaybackOffset.bytePosition(20261020214944L),
         WriteConfig.autoSaveInterval,
         WriteConfig
       ),
@@ -743,7 +744,7 @@ class PlaylistWriteStateUpdateServiceSpec(testSystem: ActorSystem) extends TestK
     next.writesToTrigger should have size 0
 
   it should "handle a playback progress event" in :
-    val PosOffset = 20261020220318L
+    val PosOffset = PlaybackOffset.bytePosition(20261020220318L)
     val TimeOffset = WriteConfig.autoSaveInterval
     val playerState = createPlayerState(InitialPlaylistSize + 1)
     val expPlaylist = AudioPlayerCommands.SetPlaylist(

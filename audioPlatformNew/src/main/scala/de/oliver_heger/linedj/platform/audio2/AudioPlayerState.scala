@@ -18,6 +18,7 @@ package de.oliver_heger.linedj.platform.audio2
 
 import de.oliver_heger.linedj.platform.audio2.playlist.Playlist
 import de.oliver_heger.linedj.platform.audio2.playlist.PlaylistService
+import de.oliver_heger.linedj.player.engine.PlaybackOffset
 
 import scala.concurrent.duration.FiniteDuration
 
@@ -63,8 +64,9 @@ final case class AudioPlayerState(playlist: Playlist,
   * periodically while audio playback is active. So, interested components can
   * keep track on the playback and update themselves (or the UI) accordingly.
   *
-  * @param bytesProcessed the number of bytes processed in the current file
+  * @param bytesProcessed the position in the current file that has been
+  *                       processed
   * @param playbackTime   the playback time within the current file
   */
-final case class PlaybackProgress(bytesProcessed: Long,
+final case class PlaybackProgress(bytesProcessed: PlaybackOffset,
                                   playbackTime: FiniteDuration)

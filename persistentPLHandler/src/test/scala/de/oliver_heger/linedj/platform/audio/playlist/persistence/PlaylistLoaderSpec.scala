@@ -18,6 +18,7 @@ package de.oliver_heger.linedj.platform.audio.playlist.persistence
 
 import de.oliver_heger.linedj.FileTestHelper
 import de.oliver_heger.linedj.platform.audio2.AudioPlayerCommands
+import de.oliver_heger.linedj.player.engine.PlaybackOffset
 import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.stream.scaladsl.Framing
 import org.apache.pekko.testkit.TestKit
@@ -109,7 +110,7 @@ class PlaylistLoaderSpec(testSystem: ActorSystem) extends TestKit(testSystem), A
 
     loadPlaylistAndCheckSuccess(itemsPath, positionPath):
       case setPl: AudioPlayerCommands.SetPlaylist =>
-        setPl.positionOffset should be(0)
+        setPl.positionOffset should be(PlaybackOffset.Zero)
         setPl.timeOffset.toMillis should be(0)
         setPl.closePlaylist shouldBe true
         setPl.playlist.playedSongs shouldBe empty
@@ -118,7 +119,7 @@ class PlaylistLoaderSpec(testSystem: ActorSystem) extends TestKit(testSystem), A
   it should "load a playlist with position information" in :
     val ItemCount = 20
     val CurrentIndex = 8
-    val PositionOffset = 1024L
+    val PositionOffset = PlaybackOffset.bytePosition(1024L)
     val TimeOffset = 6000L
     val itemsPath = writeFileContent(createPathInDirectory("playlist-with-pos.lst"), playlistItems(ItemCount).toJson)
     val position = PlaylistModel.CurrentPlaylistPosition(CurrentIndex, PositionOffset, TimeOffset)
@@ -135,12 +136,12 @@ class PlaylistLoaderSpec(testSystem: ActorSystem) extends TestKit(testSystem), A
   it should "handle a position file with all values 0" in :
     val ItemCount = 20
     val itemsPath = writeFileContent(createPathInDirectory("playlist-zero-pos.lst"), playlistItems(ItemCount).toJson)
-    val position = PlaylistModel.CurrentPlaylistPosition(0, 0, 0)
+    val position = PlaylistModel.CurrentPlaylistPosition(0, PlaybackOffset.Zero, 0)
     val positionPath = writeFileContent(createPathInDirectory("playlist-zero-pos.pos"), position.toJson)
 
     loadPlaylistAndCheckSuccess(itemsPath, positionPath):
       case setPl: AudioPlayerCommands.SetPlaylist =>
-        setPl.positionOffset should be(0)
+        setPl.positionOffset should be(PlaybackOffset.Zero)
         setPl.timeOffset.toMillis should be(0)
         setPl.closePlaylist shouldBe true
         setPl.playlist.playedSongs shouldBe empty
@@ -156,7 +157,7 @@ class PlaylistLoaderSpec(testSystem: ActorSystem) extends TestKit(testSystem), A
 
     loadPlaylistAndCheckSuccess(itemsPath, positionPath):
       case setPl: AudioPlayerCommands.SetPlaylist =>
-        setPl.positionOffset should be(0)
+        setPl.positionOffset should be(PlaybackOffset.Zero)
         setPl.timeOffset.toMillis should be(0)
         setPl.closePlaylist shouldBe true
         setPl.playlist.playedSongs shouldBe empty
@@ -164,13 +165,13 @@ class PlaylistLoaderSpec(testSystem: ActorSystem) extends TestKit(testSystem), A
 
   it should "ignore a position file that exceeds the maximum file size" in :
     val playlistJson = List(PlaylistModel.PlaylistItem("1")).toJson
-    val positionJson = PlaylistModel.CurrentPlaylistPosition(0, Long.MaxValue, Long.MaxValue).toJson
+    val positionJson = PlaylistModel.CurrentPlaylistPosition(0, PlaybackOffset.bytePosition(Long.MaxValue), Long.MaxValue).toJson
     val itemsPath = writeFileContent(createPathInDirectory("playlist-pos-too-long.lst"), playlistJson)
     val positionPath = writeFileContent(createPathInDirectory("huge-position.pos"), positionJson)
 
     loadPlaylistAndCheckSuccess(itemsPath, positionPath, maxSize = playlistJson.length):
       case setPl: AudioPlayerCommands.SetPlaylist =>
-        setPl.positionOffset should be(0)
+        setPl.positionOffset should be(PlaybackOffset.Zero)
         setPl.timeOffset.toMillis should be(0)
 
   it should "return a failed Future if the playlist items file is too large" in :

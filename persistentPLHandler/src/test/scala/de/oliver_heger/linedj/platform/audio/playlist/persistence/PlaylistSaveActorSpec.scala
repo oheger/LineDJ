@@ -20,6 +20,7 @@ import de.oliver_heger.linedj.StateTestHelper
 import de.oliver_heger.linedj.platform.audio2.playlist.{Playlist, PlaylistService}
 import de.oliver_heger.linedj.platform.audio2.{AudioPlayerCommands, AudioPlayerState, PlaybackProgress}
 import de.oliver_heger.linedj.platform.comm.MessageBus
+import de.oliver_heger.linedj.player.engine.PlaybackOffset
 import de.oliver_heger.linedj.shared.actors.ActorFactory
 import org.apache.pekko.{Done, actor as classic}
 import org.apache.pekko.actor.Actor.Receive
@@ -79,7 +80,7 @@ class PlaylistSaveActorSpec extends ScalaTestWithActorTestKit, AnyFlatSpecLike, 
 
   "A PlaylistSaveActor" should "store the initial playlist" in :
     val playlist = mock[Playlist]
-    val PosOfs = 20261021212804L
+    val PosOfs = PlaybackOffset.bytePosition(20261021212804L)
     val TimeOfs = 92.seconds
     val state1 = mock[PlaylistWriteStateUpdateService.PlaylistWriteState]
     val initialPlaylistCmd = AudioPlayerCommands.SetPlaylist(playlist, positionOffset = PosOfs, timeOffset = TimeOfs)
@@ -88,15 +89,15 @@ class PlaylistSaveActorSpec extends ScalaTestWithActorTestKit, AnyFlatSpecLike, 
     helper.stub((), state1): svc =>
       svc.initPlaylist(helper.playlistService, playlist, PosOfs, TimeOfs)
     .stub(NoActions, mock[PlaylistWriteStateUpdateService.PlaylistWriteState]): svc =>
-      svc.handlePlaybackProgress(helper.saveService, PosOfs + 100, TimeOfs + 1.second, TestWriteConfig)
+      svc.handlePlaybackProgress(helper.saveService, PlaybackOffset.bytePosition(PosOfs.value + 100), TimeOfs + 1.second, TestWriteConfig)
     .publishOnMessageBus(initialPlaylistCmd)
-    .publishOnMessageBus(PlaybackProgress(PosOfs + 100, TimeOfs + 1.second))
+    .publishOnMessageBus(PlaybackProgress(PlaybackOffset.bytePosition(PosOfs.value + 100), TimeOfs + 1.second))
     .expectStateUpdates(PlaylistWriteStateUpdateServiceImpl.InitialState, state1)
 
   it should "handle an audio player state update event" in :
     val playerState = mock[AudioPlayerState]
     val nextState = mock[PlaylistWriteStateUpdateService.PlaylistWriteState]
-    val PosOfs = 20261023220010L
+    val PosOfs = PlaybackOffset.bytePosition(20261023220010L)
     val TimeOfs = 3.minutes
     val helper = new SaveActorTestHelper
 
@@ -116,7 +117,7 @@ class PlaylistSaveActorSpec extends ScalaTestWithActorTestKit, AnyFlatSpecLike, 
     val stateTemp1 = mock[PlaylistWriteStateUpdateService.PlaylistWriteState]
     val stateTemp2 = mock[PlaylistWriteStateUpdateService.PlaylistWriteState]
     val actions = PlaylistWriteStateUpdateService.WriteStateTransitionActions(List(write1, write2), false)
-    val PosOfs = 20261024160825L
+    val PosOfs = PlaybackOffset.bytePosition(20261024160825L)
     val TimeOfs = 2.minutes
     val helper = new SaveActorTestHelper
 
@@ -171,7 +172,7 @@ class PlaylistSaveActorSpec extends ScalaTestWithActorTestKit, AnyFlatSpecLike, 
     .closeHandle()
 
     val deadLetterProbe = testKit.createDeadLetterProbe()
-    helper.publishOnMessageBus(PlaybackProgress(20261024171938L, 63.seconds))
+    helper.publishOnMessageBus(PlaybackProgress(PlaybackOffset.bytePosition(20261024171938L), 63.seconds))
     deadLetterProbe.expectMessageType[DeadLetter]
 
   it should "remove the message bus registration when it stops" in :

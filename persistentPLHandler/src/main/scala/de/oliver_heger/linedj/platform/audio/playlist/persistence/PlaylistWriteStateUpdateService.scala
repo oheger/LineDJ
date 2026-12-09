@@ -19,6 +19,7 @@ package de.oliver_heger.linedj.platform.audio.playlist.persistence
 import de.oliver_heger.linedj.platform.audio.playlist.persistence.PlaylistWriteStateUpdateService.PlaylistWriteState
 import de.oliver_heger.linedj.platform.audio2.AudioPlayerState
 import de.oliver_heger.linedj.platform.audio2.playlist.{Playlist, PlaylistService}
+import de.oliver_heger.linedj.player.engine.PlaybackOffset
 import scalaz.State
 import scalaz.State.*
 
@@ -118,7 +119,7 @@ trait PlaylistWriteStateUpdateService:
     */
   def initPlaylist(plService: PlaylistService[Playlist, String],
                    playlist: Playlist,
-                   positionOffset: Long,
+                   positionOffset: PlaybackOffset,
                    timeOffset: FiniteDuration): StateUpdate[Unit]
 
   /**
@@ -147,7 +148,7 @@ trait PlaylistWriteStateUpdateService:
     * @return the updated state
     */
   def playbackProgress(saveService: PlaylistSaveService,
-                       posOfs: Long,
+                       posOfs: PlaybackOffset,
                        timeOfs: FiniteDuration,
                        writeConfig: PlaylistWriteConfig): StateUpdate[Unit]
 
@@ -224,7 +225,7 @@ trait PlaylistWriteStateUpdateService:
     * @return the updated state and transition actions
     */
   def handlePlaybackProgress(saveService: PlaylistSaveService,
-                             posOfs: Long,
+                             posOfs: PlaybackOffset,
                              timeOfs: FiniteDuration,
                              writeConfig: PlaylistWriteConfig): StateUpdate[WriteStateTransitionActions] =
     for
@@ -279,7 +280,7 @@ trait PlaylistWriteStateUpdateService:
   */
 object PlaylistWriteStateUpdateServiceImpl extends PlaylistWriteStateUpdateService:
   /** Constant for a playlist position that contains only initial values. */
-  private val InitialPosition = PlaylistModel.CurrentPlaylistPosition(0, 0, 0)
+  private val InitialPosition = PlaylistModel.CurrentPlaylistPosition(0, PlaybackOffset.Zero, 0)
 
   /**
     * Constant for the initial write state. This state is used when the system
@@ -301,7 +302,7 @@ object PlaylistWriteStateUpdateServiceImpl extends PlaylistWriteStateUpdateServi
 
   override def initPlaylist(plService: PlaylistService[Playlist, String],
                             playlist: Playlist,
-                            positionOffset: Long,
+                            positionOffset: PlaybackOffset,
                             timeOffset: FiniteDuration): StateUpdate[Unit] = modify: s =>
     s.initialPlaylist match
       case Some(_) => s
@@ -350,7 +351,7 @@ object PlaylistWriteStateUpdateServiceImpl extends PlaylistWriteStateUpdateServi
         case _ => s
 
   override def playbackProgress(saveService: PlaylistSaveService,
-                                posOfs: Long,
+                                posOfs: PlaybackOffset,
                                 timeOfs: FiniteDuration,
                                 writeConfig: PlaylistWriteConfig): StateUpdate[Unit] =
     modify: s =>
@@ -463,7 +464,7 @@ object PlaylistWriteStateUpdateServiceImpl extends PlaylistWriteStateUpdateServi
   (PlaylistModel.CurrentPlaylistPosition, Option[PlaylistSaveService.WriteOperation]) =
     val newIndex = extractIndex(plService, playerState.playlist)
     val pos = if playlistChanged || newIndex != s.currentPosition.index then
-      PlaylistModel.CurrentPlaylistPosition(newIndex, 0, 0) else s.currentPosition
+      PlaylistModel.CurrentPlaylistPosition(newIndex, PlaybackOffset.Zero, 0) else s.currentPosition
     if pos != s.currentPosition then
       val writeOp = PlaylistSaveService.WriteOperation(writeConfig.pathPosition, saveService.createPositionSource(pos))
       (pos, Some(writeOp))

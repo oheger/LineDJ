@@ -21,7 +21,7 @@ import de.oliver_heger.linedj.platform.audio2.playlist.{Playlist, PlaylistServic
 import de.oliver_heger.linedj.platform.audio2.{AudioPlayerCommands, AudioPlayerState, PlaybackProgress}
 import de.oliver_heger.linedj.platform.comm.MessageBus
 import de.oliver_heger.linedj.platform.startup.ConfigService
-import de.oliver_heger.linedj.player.engine.AsyncAudioStreamFactory
+import de.oliver_heger.linedj.player.engine.{AsyncAudioStreamFactory, PlaybackOffset}
 import de.oliver_heger.linedj.player.engine.stream.{BufferedPlaylistSource, LineWriterStage, PausePlaybackStage}
 import org.apache.pekko.actor as classics
 import org.apache.pekko.actor.typed.scaladsl.{ActorContext, Behaviors}
@@ -270,7 +270,7 @@ object AudioPlayerControllerActor:
           val nextState = stateWithPlayerActor(resetEngine = state.hasActivePlaylist)
           cmd.playlist.pendingSongs.zipWithIndex foreach : (song, idx) =>
             val optOffset =
-              if idx == 0 && cmd.positionOffset != 0 then Some(cmd.positionOffset)
+              if idx == 0 && cmd.positionOffset != PlaybackOffset.Zero then Some(cmd.positionOffset)
               else None
             nextState.audioPlayerActor ! AudioPlayerActor.AudioPlayerCommand.AppendToPlaylist(song, optOffset)
           if cmd.closePlaylist then

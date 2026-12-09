@@ -23,7 +23,7 @@ import de.oliver_heger.linedj.platform.audio2.impl.AudioPlayerActor.{AudioPlayer
 import de.oliver_heger.linedj.platform.audio2.playlist.{Playlist, PlaylistService}
 import de.oliver_heger.linedj.platform.audio2.{AudioPlayerCommands, AudioPlayerState, PlaybackProgress}
 import de.oliver_heger.linedj.platform.startup.ConfigService
-import de.oliver_heger.linedj.player.engine.AsyncAudioStreamFactory
+import de.oliver_heger.linedj.player.engine.{AsyncAudioStreamFactory, PlaybackOffset}
 import de.oliver_heger.linedj.player.engine.stream.{AudioStreamPlayerStage, LineWriterStage, PausePlaybackStage}
 import org.apache.commons.configuration2.BaseHierarchicalConfiguration
 import org.apache.pekko.actor.testkit.typed.scaladsl.{ScalaTestWithActorTestKit, TestProbe}
@@ -114,7 +114,7 @@ class AudioPlayerControllerActorSpec extends ScalaTestWithActorTestKit, AnyFlatS
 
   it should "process a SetPlaylist command with the close flag set to true" in :
     val playlist = createPlaylist(pending = 2, played = 2)
-    val PositionOffset = 50123L
+    val PositionOffset = PlaybackOffset.bytePosition(50123L)
     val helper = new ControllerTestHelper
 
     helper.sendCommand(
@@ -559,8 +559,8 @@ class AudioPlayerControllerActorSpec extends ScalaTestWithActorTestKit, AnyFlatS
 
   it should "publish playback progress objects for processed audio chunks" in :
     val playlist = createPlaylist(pending = 1, played = 0)
-    val chunk1 = LineWriterStage.PlayedAudioChunk(1000, 1.second, 4000L)
-    val chunk2 = LineWriterStage.PlayedAudioChunk(2000, 2.seconds, 9000L)
+    val chunk1 = LineWriterStage.PlayedAudioChunk(1000, 1.second, PlaybackOffset.bytePosition(4000L))
+    val chunk2 = LineWriterStage.PlayedAudioChunk(2000, 2.seconds, PlaybackOffset.bytePosition(9000L))
     val helper = new ControllerTestHelper
 
     helper.sendCommand(AudioPlayerCommands.SetPlaylist(playlist), expectPlayerCreation = true)
@@ -582,9 +582,9 @@ class AudioPlayerControllerActorSpec extends ScalaTestWithActorTestKit, AnyFlatS
 
   it should "aggregate playback progress until the time delta reaches one second" in :
     val playlist = createPlaylist(pending = 1, played = 0)
-    val chunk1 = LineWriterStage.PlayedAudioChunk(1000, 500.millis, 1000L)
-    val chunk2 = LineWriterStage.PlayedAudioChunk(2000, 500.millis, 3000L)
-    val chunk3 = LineWriterStage.PlayedAudioChunk(3000, 1.second, 6000L)
+    val chunk1 = LineWriterStage.PlayedAudioChunk(1000, 500.millis, PlaybackOffset.bytePosition(1000L))
+    val chunk2 = LineWriterStage.PlayedAudioChunk(2000, 500.millis, PlaybackOffset.bytePosition(3000L))
+    val chunk3 = LineWriterStage.PlayedAudioChunk(3000, 1.second, PlaybackOffset.bytePosition(6000L))
     val helper = new ControllerTestHelper
 
     helper.sendCommand(AudioPlayerCommands.SetPlaylist(playlist), expectPlayerCreation = true)
@@ -607,9 +607,10 @@ class AudioPlayerControllerActorSpec extends ScalaTestWithActorTestKit, AnyFlatS
 
   it should "include the playback position offset in the playback progress" in :
     val playlist = createPlaylist(pending = 1, played = 0)
-    val PositionOffset = 5000L
+    val PositionOffset = PlaybackOffset.bytePosition(5000L)
     val TimeOffset = 1.second
-    val chunk = LineWriterStage.PlayedAudioChunk(1000, 250.millis, PositionOffset + 700L)
+    val chunk = LineWriterStage.PlayedAudioChunk(1000, 250.millis,
+      PlaybackOffset.bytePosition(PositionOffset.value + 700L))
     val helper = new ControllerTestHelper
 
     helper.sendCommand(
@@ -632,8 +633,8 @@ class AudioPlayerControllerActorSpec extends ScalaTestWithActorTestKit, AnyFlatS
       pendingSongs = List(songID(2), songID(3)),
       playedSongs = List(songID(1))
     )
-    val chunk1 = LineWriterStage.PlayedAudioChunk(1000, 250.millis, 1000L)
-    val chunk2 = LineWriterStage.PlayedAudioChunk(1500, 300.millis, 2500L)
+    val chunk1 = LineWriterStage.PlayedAudioChunk(1000, 250.millis, PlaybackOffset.bytePosition(1000L))
+    val chunk2 = LineWriterStage.PlayedAudioChunk(1500, 300.millis, PlaybackOffset.bytePosition(2500L))
     val helper = new ControllerTestHelper
 
     helper.sendCommand(AudioPlayerCommands.SetPlaylist(playlist), expectPlayerCreation = true)

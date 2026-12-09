@@ -17,7 +17,7 @@
 package de.oliver_heger.linedj.player.engine.stream
 
 import de.oliver_heger.linedj.player.engine
-import de.oliver_heger.linedj.player.engine.AudioStreamFactory
+import de.oliver_heger.linedj.player.engine.{AudioStreamFactory, PlaybackOffset, PlaybackOffsetType}
 import de.oliver_heger.linedj.player.engine.stream.AudioStreamTestHelper.{DummyEncoderStream, ReadData, encodeBytes}
 import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.stream.scaladsl.{Sink, Source}
@@ -169,27 +169,28 @@ class AudioEncodingStageSpec(testSystem: ActorSystem) extends TestKit(testSystem
 
     runEncoding(ByteString(data))
 
-  it should "report the position in the encoded source stream" in :
-    val StartOffset = 4711L
+  it should "report the position in the decoded source stream" in :
     val data = ByteString(generateData(20250111120000L, 3 * EncoderStreamChunkSize))
     val source = Source(List(data))
-    val sink = Sink.fold[List[Long], AudioEncodingStage.AudioData](Nil) : (positions, elem) =>
+    val sink = Sink.fold[List[PlaybackOffset], AudioEncodingStage.AudioData](Nil) : (positions, elem) =>
       elem match
         case chunk: AudioEncodingStage.AudioChunk => chunk.sourcePosition :: positions
         case _ => positions
-    val stage = new AudioEncodingStage(createPlaybackData(new LinkedBlockingQueue), InMemoryBufferSize, StartOffset)
+    val stage = new AudioEncodingStage(createPlaybackData(new LinkedBlockingQueue), InMemoryBufferSize)
 
     source.via(stage).runWith(sink) map : positions =>
       val orderedPositions = positions.reverse
       orderedPositions should not be empty
-      orderedPositions.head should be < (StartOffset + data.size)
+      orderedPositions.head.value should be < data.size.toLong
       orderedPositions.sliding(2).foreach :
-        case List(pos1, pos2) => pos2 should be >= pos1
+        case List(pos1, pos2) => pos2.value should be >= pos1.value
         case _ => ()
-      orderedPositions.last should be(StartOffset + data.size)
+      orderedPositions.last.value should be < data.size.toLong
+      orderedPositions.last.value should be > 0L
+      orderedPositions.map(_.offsetType).distinct should be(List(PlaybackOffsetType.DecodedPosition))
 
   it should "use the position provided by the source position function" in :
-    val StartOffset = 4711L
+    val StartOffset = PlaybackOffset.bytePosition(4711L)
     val Position = 5000L
     val data = ByteString(generateData(20260104173000L, 3 * EncoderStreamChunkSize))
     val streamCreator: AudioStreamFactory.AudioStreamCreator = input =>
@@ -200,7 +201,7 @@ class AudioEncodingStageSpec(testSystem: ActorSystem) extends TestKit(testSystem
       streamFactoryLimit = StreamFactoryLimit,
       sourcePositionFunc = sourcePositionFunc
     )
-    val sink = Sink.fold[List[Long], AudioEncodingStage.AudioData](Nil) : (positions, elem) =>
+    val sink = Sink.fold[List[PlaybackOffset], AudioEncodingStage.AudioData](Nil) : (positions, elem) =>
       elem match
         case chunk: AudioEncodingStage.AudioChunk => chunk.sourcePosition :: positions
         case _ => positions
@@ -208,7 +209,7 @@ class AudioEncodingStageSpec(testSystem: ActorSystem) extends TestKit(testSystem
 
     Source(List(data)).via(stage).runWith(sink) map : positions =>
       positions should not be empty
-      positions.distinct should be(List(StartOffset + Position))
+      positions.distinct should be(List(PlaybackOffset.bytePosition(StartOffset.value + Position)))
 
   it should "use the correct chunk size when reading from the encoded stream" in :
     val data = generateData(20240311213005L, 32767)

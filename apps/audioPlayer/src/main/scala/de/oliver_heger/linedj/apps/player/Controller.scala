@@ -20,6 +20,7 @@ import de.oliver_heger.linedj.archive.server.model.ArchiveModel
 import de.oliver_heger.linedj.platform.audio2.playlist.{MediaFileInfoResolverService, Playlist, PlaylistService}
 import de.oliver_heger.linedj.platform.audio2.{AudioPlayerState, PlaybackProgress}
 import de.oliver_heger.linedj.platform.comm.MessageBusListener
+import de.oliver_heger.linedj.player.engine.PlaybackOffset
 import net.sf.jguiraffe.gui.builder.action.ActionStore
 import org.apache.logging.log4j.LogManager
 import org.apache.pekko.actor.Actor.Receive
@@ -97,7 +98,7 @@ class Controller(actionStore: ActionStore,
   private var lastPlayerStateField = AudioPlayerState.Initial
 
   /** Stores the last playback progress event that was received. */
-  private var lastProgressEventField = PlaybackProgress(0, 0.seconds)
+  private var lastProgressEventField = PlaybackProgress(PlaybackOffset.Zero, 0.seconds)
 
   override def receive: Receive =
     case playerState: AudioPlayerState =>

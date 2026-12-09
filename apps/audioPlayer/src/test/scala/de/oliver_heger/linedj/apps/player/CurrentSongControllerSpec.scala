@@ -18,6 +18,7 @@ package de.oliver_heger.linedj.apps.player
 
 import de.oliver_heger.linedj.archive.server.model.ArchiveModel
 import de.oliver_heger.linedj.platform.audio2.PlaybackProgress
+import de.oliver_heger.linedj.player.engine.PlaybackOffset
 import de.oliver_heger.linedj.platform.ui.RotatingTextController
 import de.oliver_heger.linedj.shared.archive.media.MediaFileUri
 import de.oliver_heger.linedj.shared.archive.metadata.{Checksums, MediaMetadata}
@@ -303,7 +304,7 @@ class CurrentSongControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar:
       * @return this test helper
       */
     def sendProgress(posOfs: Long, timeOfs: Long): ControllerTestHelper =
-      val progress = PlaybackProgress(bytesProcessed = posOfs, playbackTime = timeOfs.seconds)
+      val progress = PlaybackProgress(bytesProcessed = PlaybackOffset.bytePosition(posOfs), playbackTime = timeOfs.seconds)
       controller.playlistProgress(progress)
       this
 

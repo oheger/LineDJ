@@ -23,6 +23,7 @@ import de.oliver_heger.linedj.platform.ActionTestHelper
 import de.oliver_heger.linedj.platform.audio2.impl.PlaylistServiceImpl
 import de.oliver_heger.linedj.platform.audio2.playlist.{MediaFileInfoResolverService, Playlist}
 import de.oliver_heger.linedj.platform.audio2.{AudioPlayerState, PlaybackProgress}
+import de.oliver_heger.linedj.player.engine.PlaybackOffset
 import net.sf.jguiraffe.gui.builder.action.ActionStore
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.*
@@ -269,10 +270,10 @@ class ControllerSpec extends AnyFlatSpec, Matchers, OptionValues:
   it should "report an initial PlaybackProgress event" in :
     val helper = new ControllerTestHelper
 
-    helper.lastProgressEvent should be(PlaybackProgress(0, 0.seconds))
+    helper.lastProgressEvent should be(PlaybackProgress(PlaybackOffset.Zero, 0.seconds))
 
   it should "report the last received PlaybackProgress event" in :
-    val progress = PlaybackProgress(10000, 90.seconds)
+    val progress = PlaybackProgress(PlaybackOffset.bytePosition(10000), 90.seconds)
     val helper = new ControllerTestHelper
 
     val lastProgress = helper.sendProgressEvent(progress).lastProgressEvent
@@ -408,7 +409,7 @@ class ControllerSpec extends AnyFlatSpec, Matchers, OptionValues:
       * @return this test helper
       */
     def testPlaybackProgressEvent(): ControllerTestHelper =
-      val progress = PlaybackProgress(10000, 10.seconds)
+      val progress = PlaybackProgress(PlaybackOffset.bytePosition(10000), 10.seconds)
       sendProgressEvent(progress)
 
       verify(currentSongController).playlistProgress(progress)

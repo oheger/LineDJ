@@ -20,6 +20,7 @@ import de.oliver_heger.linedj.io.parser.JsonStreamParser
 import de.oliver_heger.linedj.io.stream.StreamSizeRestrictionStage
 import de.oliver_heger.linedj.platform.audio2.AudioPlayerCommands
 import de.oliver_heger.linedj.platform.audio2.playlist.Playlist
+import de.oliver_heger.linedj.player.engine.PlaybackOffset
 import org.apache.logging.log4j.LogManager
 import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.stream.scaladsl.{FileIO, Sink}
@@ -76,7 +77,7 @@ object PlaylistLoader:
     * A dummy position object that is used if no file with position information
     * is available or can be loaded.
     */
-  private final val NoPosition = PlaylistModel.CurrentPlaylistPosition(0, 0L, 0L)
+  private final val NoPosition = PlaylistModel.CurrentPlaylistPosition(0, PlaybackOffset.Zero, 0L)
 
   /**
     * A factory trait for creating a [[LoaderFunc]].

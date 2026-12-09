@@ -17,7 +17,7 @@
 package de.oliver_heger.linedj.player.engine.stream
 
 import de.oliver_heger.linedj.FileTestHelper
-import de.oliver_heger.linedj.player.engine.DefaultAudioStreamFactory
+import de.oliver_heger.linedj.player.engine.{DefaultAudioStreamFactory, PlaybackOffset}
 import de.oliver_heger.linedj.player.engine.stream.AudioStreamPlayerStage.SourceResolverFunc
 import de.oliver_heger.linedj.player.engine.stream.BufferedPlaylistSource.{BufferFileWritten, BufferedSource}
 import org.apache.pekko.actor.testkit.typed.scaladsl.ActorTestKit
@@ -186,7 +186,7 @@ class BufferedPlaylistSourceSpec(testSystem: classic.ActorSystem) extends TestKi
   it should "record the start offset of the sources in the encoded stream" in :
     val bufferDir = createPathInDirectory("buffer")
     val sourceData = IndexedSeq(ByteString("source1"), ByteString("source2 data"))
-    val startOffsets = IndexedSeq(4711L, 90210L)
+    val startOffsets = IndexedSeq(PlaybackOffset.bytePosition(4711L), PlaybackOffset.bytePosition(90210L))
     val resolverFunc: AudioStreamPlayerStage.SourceResolverFunc[Int] = idx =>
       Future.successful(AudioStreamPlayerStage.AudioStreamSource(sourceUrl(idx),
         chunkedSource(sourceData(idx - 1), 4), startOffsets(idx - 1)))

@@ -16,6 +16,7 @@
 
 package de.oliver_heger.linedj.player.engine.stream
 
+import de.oliver_heger.linedj.player.engine.PlaybackOffset
 import org.apache.pekko.NotUsed
 import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.stream.scaladsl.{Concat, Sink, Source}
@@ -73,7 +74,7 @@ class LineWriterStageSpec(testSystem: ActorSystem) extends TestKit(testSystem) w
     val headerSource: Source[AudioEncodingStage.AudioData, NotUsed] =
       Source.single(AudioEncodingStage.AudioStreamHeader(format))
     val chunkSource: Source[AudioEncodingStage.AudioData, Any] =
-      source.map(bs => AudioEncodingStage.AudioChunk(bs, 0L))
+      source.map(bs => AudioEncodingStage.AudioChunk(bs, PlaybackOffset.bytePosition(0L)))
     val streamSource = Source.combine(headerSource, chunkSource)(Concat(_))
     val sink = Sink.fold[List[LineWriterStage.PlayedAudioChunk],
       LineWriterStage.PlayedAudioChunk](List.empty) { (lst, chunk) =>
@@ -153,15 +154,15 @@ class LineWriterStageSpec(testSystem: ActorSystem) extends TestKit(testSystem) w
     val chunkSource: Source[AudioEncodingStage.AudioData, NotUsed] =
       Source(
         List(
-          AudioEncodingStage.AudioChunk(ByteString("foo"), 123L),
-          AudioEncodingStage.AudioChunk(ByteString("bar"), 456L)
+          AudioEncodingStage.AudioChunk(ByteString("foo"), PlaybackOffset.bytePosition(123L)),
+          AudioEncodingStage.AudioChunk(ByteString("bar"), PlaybackOffset.bytePosition(456L))
         )
       )
     val streamSource = Source.combine(headerSource, chunkSource)(Concat(_))
 
     streamSource.via(stage).runWith(Sink.seq) map :
       result =>
-        result.map(_.sourcePosition) should be(List(123L, 456L))
+        result.map(_.sourcePosition.value) should be(List(123L, 456L))
 
   /**
     * Checks whether results with playback times are produced in case the

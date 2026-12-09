@@ -16,6 +16,7 @@
 
 package de.oliver_heger.linedj.platform.audio.playlist.persistence
 
+import de.oliver_heger.linedj.player.engine.{PlaybackOffset, PlaybackOffsetType}
 import spray.json.*
 import spray.json.DefaultJsonProtocol.*
 
@@ -39,13 +40,24 @@ object PlaylistModel:
     * and information about the part of the song that has been played already.
     *
     * @param index    the index of the current song in the playlist (0-based)
-    * @param position the position (in bytes) within the current song
+    * @param position the position within the current song
     * @param time     the time (in millis) within the current song
     */
-  final case class CurrentPlaylistPosition(index: Int, position: Long, time: Long)
+  final case class CurrentPlaylistPosition(index: Int, position: PlaybackOffset, time: Long)
 
   /** A format for parsing persistent playlist items. */
   given RootJsonFormat[PlaylistItem] = jsonFormat1(PlaylistItem.apply)
 
+  /** A format for the offset type of a playback position. */
+  given RootJsonFormat[PlaybackOffsetType] = new RootJsonFormat[PlaybackOffsetType]:
+    override def write(obj: PlaybackOffsetType): JsValue = JsString(obj.toString)
+
+    override def read(json: JsValue): PlaybackOffsetType =
+      PlaybackOffsetType.valueOf(json.convertTo[String])
+
+  /** A format for parsing playback offsets. */
+  given RootJsonFormat[PlaybackOffset] = jsonFormat2(PlaybackOffset.apply)
+
   /** A format for parsing the playlist position. */
   given RootJsonFormat[CurrentPlaylistPosition] = jsonFormat3(CurrentPlaylistPosition.apply)
+end PlaylistModel

@@ -19,6 +19,7 @@ package de.oliver_heger.linedj.platform.audio.playlist.persistence
 import de.oliver_heger.linedj.FileTestHelper
 import de.oliver_heger.linedj.platform.audio2.impl.PlaylistServiceImpl
 import de.oliver_heger.linedj.platform.audio2.playlist.Playlist
+import de.oliver_heger.linedj.player.engine.PlaybackOffset
 import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.testkit.TestKit
 import org.scalatest.BeforeAndAfterAll
@@ -77,11 +78,21 @@ class PlaylistSaveServiceSpec(testSystem: ActorSystem) extends TestKit(testSyste
   private def createService(): PlaylistSaveService = PlaylistSaveService.create(PlaylistServiceImpl)
 
   "PlaylistSaveService" should "save a position file" in :
-    val position = PlaylistModel.CurrentPlaylistPosition(17, 32000, 60000)
+    val position = PlaylistModel.CurrentPlaylistPosition(17, PlaybackOffset.bytePosition(32000), 60000)
 
     val service = createService()
     val posSource = service.createPositionSource(position)
     val target = createPathInDirectory("test.pos")
+    service.store(PlaylistSaveService.WriteOperation(target, posSource)) map : _ =>
+      val position2 = readJsonFile[PlaylistModel.CurrentPlaylistPosition](target)
+      position2 should be(position)
+
+  it should "save a position file with a decoded offset" in :
+    val position = PlaylistModel.CurrentPlaylistPosition(17, PlaybackOffset.decodedPosition(32000), 60000)
+
+    val service = createService()
+    val posSource = service.createPositionSource(position)
+    val target = createPathInDirectory("test-decoded.pos")
     service.store(PlaylistSaveService.WriteOperation(target, posSource)) map : _ =>
       val position2 = readJsonFile[PlaylistModel.CurrentPlaylistPosition](target)
       position2 should be(position)

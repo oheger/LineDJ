@@ -17,6 +17,7 @@
 package de.oliver_heger.linedj.platform.audio2
 
 import de.oliver_heger.linedj.platform.audio2.playlist.Playlist
+import de.oliver_heger.linedj.player.engine.PlaybackOffset
 
 import scala.concurrent.duration.{DurationInt, FiniteDuration}
 
@@ -58,7 +59,7 @@ enum AudioPlayerCommands:
     */
   case SetPlaylist(playlist: Playlist,
                    closePlaylist: Boolean = true,
-                   positionOffset: Long = 0,
+                   positionOffset: PlaybackOffset = PlaybackOffset.Zero,
                    timeOffset: FiniteDuration = 0.seconds)
 
   /**

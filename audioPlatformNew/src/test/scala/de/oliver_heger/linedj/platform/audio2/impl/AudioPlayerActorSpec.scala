@@ -18,7 +18,7 @@ package de.oliver_heger.linedj.platform.audio2.impl
 
 import de.oliver_heger.linedj.FileTestHelper
 import de.oliver_heger.linedj.platform.archiveclient.ArchiveService
-import de.oliver_heger.linedj.player.engine.AudioStreamFactory
+import de.oliver_heger.linedj.player.engine.{AudioStreamFactory, PlaybackOffset}
 import de.oliver_heger.linedj.player.engine.AudioStreamFactory.AudioStreamPlaybackData
 import de.oliver_heger.linedj.player.engine.stream.AudioEncodingStage.AudioStreamHeader
 import de.oliver_heger.linedj.player.engine.stream.{BufferedPlaylistSource, LineWriterStage, PausePlaybackStage}
@@ -124,7 +124,7 @@ class AudioPlayerActorSpec(testSystem: classic.ActorSystem) extends AnyFlatSpecL
     val offset = 42L
 
     helper.expectRequest(TestFileID, TestFileUri, TestData, Some(offset))
-      .sendCommand(AudioPlayerActor.AudioPlayerCommand.AppendToPlaylist(TestFileID, Some(offset)))
+      .sendCommand(AudioPlayerActor.AudioPlayerCommand.AppendToPlaylist(TestFileID, Some(PlaybackOffset.bytePosition(offset))))
       .sendCommand(AudioPlayerActor.AudioPlayerCommand.ClosePlaylist)
 
     helper.checkPlaylistResult:

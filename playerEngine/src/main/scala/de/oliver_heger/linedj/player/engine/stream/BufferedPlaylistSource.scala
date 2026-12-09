@@ -16,6 +16,7 @@
 
 package de.oliver_heger.linedj.player.engine.stream
 
+import de.oliver_heger.linedj.player.engine.PlaybackOffset
 import org.apache.pekko.{Done, actor as classic}
 import org.apache.pekko.actor.typed.scaladsl.AskPattern.*
 import org.apache.pekko.actor.typed.scaladsl.{ActorContext, Behaviors}
@@ -259,15 +260,15 @@ object BufferedPlaylistSource:
     * @param endOffset    the offset (in the overall playlist stream) where
     *                     this source has ended; can be -1 if the source is
     *                     still processed
-    * @param sourceOffset the offset in the encoded source stream where the
-    *                     data of this source starts
+    * @param sourceOffset the playback position where the data of this source
+    *                     starts
     * @tparam SRC the type to represent sources
     */
   private[stream] case class BufferedSource[SRC](source: SRC,
                                                  url: String,
                                                  startOffset: Long,
                                                  endOffset: Long,
-                                                 sourceOffset: Long = 0L)
+                                                 sourceOffset: PlaybackOffset = PlaybackOffset.Zero)
 
   /**
     * A data class used as output by [[FillBufferFlowStage]] that describes the
@@ -747,7 +748,7 @@ object BufferedPlaylistSource:
 
           val bufferFileSource = config.bufferSourceFunc(bufferFile)
           val bufferFileSink = Sink.fromGraph(
-            new BridgeSink(bridgeActor, bufferFile, bufferFile.toString, 0, 0, ignoreErrors = false)
+            new BridgeSink(bridgeActor, bufferFile, bufferFile.toString, 0, PlaybackOffset.Zero, ignoreErrors = false)
           )
           bufferFileSource.runWith(bufferFileSink).onComplete(onBufferFileComplete.invoke)
 
@@ -842,8 +843,8 @@ object BufferedPlaylistSource:
     * @param source       the source that is currently processed
     * @param url          the URL for the current source
     * @param startOffset  the start offset for the current source
-    * @param sourceOffset the offset in the encoded source stream where the
-    *                     data of the current source starts
+    * @param sourceOffset the playback position where the data of the current
+    *                     source starts
     * @param system       the implicit actor system
     * @param ignoreErrors a flag whether to ignore an error from upstream; this
     *                     is typically **true** when writing into a buffer
@@ -854,7 +855,7 @@ object BufferedPlaylistSource:
                                 source: SRC,
                                 url: String,
                                 startOffset: Long,
-                                sourceOffset: Long,
+                                sourceOffset: PlaybackOffset,
                                 ignoreErrors: Boolean)
                                (using system: ActorSystem[_])
     extends GraphStageWithMaterializedValue[SinkShape[ByteString], Future[BufferedSource[SRC]]]:

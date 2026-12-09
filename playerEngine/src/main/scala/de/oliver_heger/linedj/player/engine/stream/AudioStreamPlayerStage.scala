@@ -16,7 +16,7 @@
 
 package de.oliver_heger.linedj.player.engine.stream
 
-import de.oliver_heger.linedj.player.engine.AsyncAudioStreamFactory
+import de.oliver_heger.linedj.player.engine.{AsyncAudioStreamFactory, PlaybackOffset, PlaybackOffsetType}
 import de.oliver_heger.linedj.player.engine.stream.LineWriterStage.LineCreatorFunc
 import org.apache.logging.log4j.LogManager
 import org.apache.pekko.actor.typed.scaladsl.adapter.*
@@ -44,7 +44,9 @@ object AudioStreamPlayerStage:
     * some additional metadata needs to be provided. If playback is resumed at
     * a position where it was previously interrupted, this position has to be
     * provided here as start offset; this is needed by the encoding stage to
-    * compute correct offsets for playback progress events.
+    * compute correct offsets for playback progress events. The type of the
+    * offset determines whether the source has to be requested from the
+    * beginning, and the already played decoded data has to be dropped.
     *
     * @param url         the URL of the audio stream
     * @param source      the source with the binary audio data
@@ -52,7 +54,7 @@ object AudioStreamPlayerStage:
     */
   case class AudioStreamSource(url: String,
                                source: Source[ByteString, Any],
-                               startOffset: Long = 0L)
+                               startOffset: PlaybackOffset = PlaybackOffset.Zero)
 
   /**
     * Definition of a function that can resolve the source for an audio stream
@@ -259,8 +261,14 @@ object AudioStreamPlayerStage:
         val adjustedPlaybackData = config.optStreamFactoryLimit.fold(playbackData) { overrideLimit =>
           playbackData.copy(streamFactoryLimit = overrideLimit)
         }
-        val audioStreamSource = streamSource.source
+        val encodedSource = streamSource.source
           .via(AudioEncodingStage(adjustedPlaybackData, config.inMemoryBufferSize, streamSource.startOffset))
+        val decodedSource = streamSource.startOffset.offsetType match
+          case PlaybackOffsetType.DecodedPosition =>
+            encodedSource.via(new DropDecodedBytesStage(streamSource.startOffset.value))
+          case PlaybackOffsetType.BytePosition =>
+            encodedSource
+        val audioStreamSource = decodedSource
           .via(PausePlaybackStage.pausePlaybackStage(config.optPauseActor))
           .via(LineWriterStage(config.optLineCreatorFunc, config.dispatcherName))
         appendOptionalKillSwitch(audioStreamSource, optKillSwitch)

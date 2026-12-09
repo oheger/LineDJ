@@ -19,6 +19,7 @@ package de.oliver_heger.linedj.apps.player
 import de.oliver_heger.linedj.platform.MessageBusTestImpl
 import de.oliver_heger.linedj.platform.audio2.playlist.{Playlist, PlaylistService}
 import de.oliver_heger.linedj.platform.audio2.{AudioPlayerCommands, AudioPlayerState, PlaybackProgress}
+import de.oliver_heger.linedj.player.engine.PlaybackOffset
 import de.oliver_heger.linedj.platform.comm.MessageBus
 import net.sf.jguiraffe.gui.builder.components.model.TableHandler
 import org.mockito.Mockito.*
@@ -157,7 +158,7 @@ class PlayerActionTasksSpec extends AnyFlatSpec, Matchers, MockitoSugar:
     * @return the progress event
     */
   private def createProgressEvent(time: FiniteDuration): PlaybackProgress =
-    PlaybackProgress(playbackTime = time, bytesProcessed = 1)
+    PlaybackProgress(playbackTime = time, bytesProcessed = PlaybackOffset.bytePosition(1))
 
   "A PreviousSongTask" should "move to the previous song if progress is under threshold" in :
     val Config = AudioPlayerConfig(
