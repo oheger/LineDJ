@@ -185,7 +185,7 @@ object ServerDiscovery:
                                           discoveryName: String,
                                           actorFactory: ActorFactory,
                                           promiseResult: Promise[String]): ActorRef =
-    val props = classic.Props(new UdpRequestActor(IO(Udp)(using actorFactory.actorSystem), params))
+    val props = classic.Props(new UdpRequestActor(IO(Udp)(using actorFactory.actorSystem), params, discoveryName))
 
     val supervisorProps = BackoffOpts.onFailure(
       childProps = props,
@@ -215,7 +215,7 @@ object ServerDiscovery:
     () =>
       val udpActorName = s"$discoveryName-udp-${System.nanoTime()}"
       val udpActor = actorFactory.createClassicActor(
-        classic.Props(UdpRequestActor(IO(Udp)(using actorFactory.actorSystem), params)),
+        classic.Props(UdpRequestActor(IO(Udp)(using actorFactory.actorSystem), params, discoveryName)),
         udpActorName
       )
 
@@ -257,9 +257,11 @@ object ServerDiscovery:
     *
     * @param udp             the actor representing the UDP system
     * @param discoveryParams the parameters for discovery
+    * @param discoveryName   the name of this discovery service
     */
   private[discovery] class UdpRequestActor(udp: ActorRef,
-                                           discoveryParams: DiscoveryParams)
+                                           discoveryParams: DiscoveryParams,
+                                           discoveryName: String)
     extends classic.Actor, classic.ActorLogging:
     /** The actor representing the UDP socket. */
     private var socketActor: ActorRef = uninitialized
@@ -279,7 +281,7 @@ object ServerDiscovery:
         context.stop(self)
 
       case Udp.Bound(localAddress) =>
-        log.info("Sending UDP discovery request from port {}.", localAddress.getPort)
+        log.info("[{}] Sending UDP discovery request from port {}.", discoveryName, localAddress.getPort)
         val discoveryRequest = Udp.Send(
           data = ByteString(discoveryParams.requestCode),
           target = InetSocketAddress(InetAddress.getByName(discoveryParams.multicastAddress), discoveryParams.port)

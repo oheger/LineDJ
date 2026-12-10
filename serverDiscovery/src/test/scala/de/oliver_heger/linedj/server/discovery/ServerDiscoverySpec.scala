@@ -299,7 +299,7 @@ class ServerDiscoverySpec(testSystem: ActorSystem) extends TestKit(testSystem), 
     val probeUdpActor = TestProbe()
     val probeSocketActor = TestProbe()
     val discoveryParams = createDiscoveryParams(createLocatorParams())
-    val props = Props(new ServerDiscovery.UdpRequestActor(probeUdpActor.ref, discoveryParams))
+    val props = Props(new ServerDiscovery.UdpRequestActor(probeUdpActor.ref, discoveryParams, "testDiscovery1"))
     val requestActor = system.actorOf(props)
 
     requestActor ! ServerDiscovery.UdpSendRequest
@@ -314,7 +314,7 @@ class ServerDiscoverySpec(testSystem: ActorSystem) extends TestKit(testSystem), 
     val probeUdpActor = TestProbe()
     val probeSocketActor = TestProbe()
     val discoveryParams = createDiscoveryParams(createLocatorParams(), timeout = 5.millis)
-    val props = Props(new ServerDiscovery.UdpRequestActor(probeUdpActor.ref, discoveryParams))
+    val props = Props(new ServerDiscovery.UdpRequestActor(probeUdpActor.ref, discoveryParams, "testDiscovery2"))
     val requestActor = system.actorOf(props)
 
     requestActor ! ServerDiscovery.UdpSendRequest
