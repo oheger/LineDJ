@@ -73,12 +73,14 @@ object ServerDiscoverySpec:
     * @param timeout       the timeout parameter
     * @param minBackoff    the minBackoff parameter
     * @param maxBackoff    the maxBackoff parameter
+    * @param factor        the increment factor parameter
     * @return the discovery parameters
     */
   private def createDiscoveryParams(locatorParams: ServerLocator.LocatorParams,
                                     timeout: FiniteDuration = TestTimeout,
                                     minBackoff: FiniteDuration = ServerDiscovery.DefaultMinBackoff,
-                                    maxBackoff: FiniteDuration = ServerDiscovery.DefaultMaxBackoff):
+                                    maxBackoff: FiniteDuration = ServerDiscovery.DefaultMaxBackoff,
+                                    factor: Double = ServerDiscovery.DefaultIncrementFactor):
   ServerDiscovery.DiscoveryParams =
     ServerDiscovery.DiscoveryParams(
       multicastAddress = TestServerAddress,
@@ -86,7 +88,8 @@ object ServerDiscoverySpec:
       requestCode = TestServerCode,
       timeout = timeout,
       minBackoff = minBackoff,
-      maxBackoff = maxBackoff
+      maxBackoff = maxBackoff,
+      incrementFactor = factor
     )
 end ServerDiscoverySpec
 
@@ -197,6 +200,7 @@ class ServerDiscoverySpec(testSystem: ActorSystem) extends TestKit(testSystem), 
         awaitCond(discoveryResult.get() == TestServerResponse)
 
   it should "implement configurable retry logic" in :
+    val Factor = 1.5
     val requestQueue = new LinkedBlockingQueue[Long]
     val locatorParams = createLocatorParams(trackingHandler(requestQueue))
     runLocatorTest("discoveryWithDelayedRetries", locatorParams):
@@ -204,7 +208,8 @@ class ServerDiscoverySpec(testSystem: ActorSystem) extends TestKit(testSystem), 
         locatorParams = locatorParams,
         timeout = 10.millis,
         minBackoff = 25.millis,
-        maxBackoff = 1.second
+        maxBackoff = 1.second,
+        factor = Factor
       )
       val handle = ServerDiscovery.discover(discoveryParams, "retryDelaysDiscovery")
 
@@ -213,7 +218,7 @@ class ServerDiscoverySpec(testSystem: ActorSystem) extends TestKit(testSystem), 
         (1 to 4).foldLeft(startTime): (lastTime, index) =>
           val requestTime = nextRequestTime(requestQueue)
           val delay = requestTime - lastTime
-          val expectedDelay = TimeUnit.MILLISECONDS.toNanos(index * 10 + 25 * math.pow(2, index - 1).toLong)
+          val expectedDelay = TimeUnit.MILLISECONDS.toNanos(index * 10 + 25 * math.pow(Factor, index - 1).toLong)
           withClue(s"Checking expected delay $expectedDelay in iteration $index."):
             delay should be >= expectedDelay
             (delay - expectedDelay) should be < TimeUnit.MILLISECONDS.toNanos(50)

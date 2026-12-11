@@ -20,7 +20,7 @@ import de.oliver_heger.linedj.shared.actors.{ActorFactory, BackoffActor}
 import org.apache.pekko.actor as classic
 import org.apache.pekko.actor.ActorRef
 import org.apache.pekko.io.{IO, Udp}
-import org.apache.pekko.pattern.{BackoffOpts, BackoffSupervisor, ask}
+import org.apache.pekko.pattern.ask
 import org.apache.pekko.util.{ByteString, Timeout}
 
 import java.net.{InetAddress, InetSocketAddress}
@@ -30,7 +30,7 @@ import scala.concurrent.{ExecutionContext, Future, Promise}
 
 /**
   * A module providing discovery functionality for HTTP servers that are using
-  * the ''ServerLocator'' mechanism from the ''serverCommon'' project.
+  * the _ServerLocator_ mechanism from the _serverCommon_ project.
   *
   * This object implements a mechanism that periodically sends multicast UDP
   * requests and waits for responses from a server locator. When such a
@@ -44,6 +44,12 @@ object ServerDiscovery:
     * The default timeout when waiting for the response of a discovery request.
     */
   final val DefaultTimeout = 10.seconds
+
+  /**
+    * The default factory by which a delay between two discovery attempts gets
+    * incremented.
+    */
+  final val DefaultIncrementFactor = 2.0
 
   /** The default value for the minimum backoff. */
   final val DefaultMinBackoff = 5.seconds
@@ -67,7 +73,7 @@ object ServerDiscovery:
     * Further parameters define how to deal with failed discovery attempts: If
     * no response is received after a given timeout, the discovery operation is
     * retried after a delay. The delay is increased using an exponential
-    * backoff until a maximum delay is reached.
+    * backoff with a configurable factor until a maximum delay is reached.
     *
     * @param multicastAddress the multicast address to send the request to
     * @param port             the port the server is listening on
@@ -75,13 +81,15 @@ object ServerDiscovery:
     * @param timeout          the timeout when waiting for the response
     * @param minBackoff       the minimum delay for resending the request
     * @param maxBackoff       the maximum delay for resending the request
+    * @param incrementFactor  the factor to increment the delay
     */
   final case class DiscoveryParams(multicastAddress: String,
                                    port: Int,
                                    requestCode: String,
                                    timeout: FiniteDuration = DefaultTimeout,
                                    minBackoff: FiniteDuration = DefaultMinBackoff,
-                                   maxBackoff: FiniteDuration = DefaultMaxBackoff)
+                                   maxBackoff: FiniteDuration = DefaultMaxBackoff,
+                                   incrementFactor: Double = DefaultIncrementFactor)
 
   /**
     * An exception class that is used to indicate a canceled discovery
@@ -157,6 +165,7 @@ object ServerDiscovery:
     val backoffParams = BackoffActor.BackoffParameters(
       minBackoff = params.minBackoff,
       maxBackoff = params.maxBackoff,
+      incrementFactor = params.incrementFactor,
       taskFunc = taskFunc,
       failureResult = BackoffActor.TaskResult.Backoff
     )
@@ -168,33 +177,6 @@ object ServerDiscovery:
       override def close(): Unit =
         promiseResult.tryFailure(new DiscoveryCanceledException)
         backoffHandle.close()
-
-  /**
-    * Creates the actor to handle the discovery operation. The actual work is 
-    * done by [[UdpRequestActor]]. This function wraps this actor inside a 
-    * supervisor that applies the backoff logic when discovery requests are not
-    * answered within the configured timeout.
-    *
-    * @param params        the parameters for the discovery operation
-    * @param discoveryName the name of the operation to derive actor names
-    * @param actorFactory  the factory to create actors
-    * @param promiseResult the [[Promise]] to pass the discovery result
-    * @return the actor that performs the discovery
-    */
-  private def createDiscoveryBackoffActor(params: DiscoveryParams,
-                                          discoveryName: String,
-                                          actorFactory: ActorFactory,
-                                          promiseResult: Promise[String]): ActorRef =
-    val props = classic.Props(new UdpRequestActor(IO(Udp)(using actorFactory.actorSystem), params, discoveryName))
-
-    val supervisorProps = BackoffOpts.onFailure(
-      childProps = props,
-      childName = s"$discoveryName-requestActor",
-      minBackoff = params.minBackoff,
-      maxBackoff = params.maxBackoff,
-      randomFactor = 0
-    )
-    actorFactory.createClassicActor(BackoffSupervisor.props(supervisorProps), discoveryName)
 
   /**
     * Creates the task function that is invoked by the [[BackoffActor]]. This
