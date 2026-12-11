@@ -143,7 +143,8 @@ private object ArchiveClientConfig:
             discoveryConfig,
             PropMaxBackoff,
             ServerDiscovery.DefaultMaxBackoff
-          )
+          ),
+          incrementFactor = discoveryConfig.getDouble(PropIncFactor, DefaultBackoffConfig.factor)
         ),
         archiveTimeout = extractDurationProperty(clientConfig, PropArchiveTimeout, DefaultArchiveTimeout),
         optContentMonitorBackoff = extractBackoffConfig(clientConfig, ContentMonitoringSection),

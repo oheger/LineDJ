@@ -36,7 +36,8 @@ class ArchiveClientConfigSpec extends AnyFlatSpec, Matchers, OptionValues:
       requestCode = "Hello!",
       timeout = 58.seconds,
       minBackoff = 19.seconds,
-      maxBackoff = 5.minutes
+      maxBackoff = 5.minutes,
+      incrementFactor = 1.25
     )
     val expectedContentBackoff = BackoffConfig(
       minBackoff = 7.seconds,
