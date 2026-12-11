@@ -91,6 +91,12 @@ object RadioPlatformComponent:
   private val PropDiscoveryMaxBackoff = "maxBackoff"
 
   /**
+    * Configuration property for the increment factor for the delay after a
+    * failed discovery request.
+    */
+  private val PropDiscoveryIncrementFactor = "factor"
+
+  /**
     * Extracts the parameters for the server discovery from the given
     * configuration. Result is None if the configuration is incomplete.
     *
@@ -111,7 +117,8 @@ object RadioPlatformComponent:
         requestCode = code,
         timeout = extractDuration(discovery, PropDiscoveryTimeout, ServerDiscovery.DefaultTimeout),
         minBackoff = extractDuration(discovery, PropDiscoveryMinBackoff, ServerDiscovery.DefaultMinBackoff),
-        maxBackoff = extractDuration(discovery, PropDiscoveryMaxBackoff, ServerDiscovery.DefaultMaxBackoff)
+        maxBackoff = extractDuration(discovery, PropDiscoveryMaxBackoff, ServerDiscovery.DefaultMaxBackoff),
+        incrementFactor = discovery.getDouble(PropDiscoveryIncrementFactor, ServerDiscovery.DefaultIncrementFactor)
       )
 
   /**

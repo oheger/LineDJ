@@ -49,6 +49,7 @@ The _Radio Platform_ module obtains its configuration from a section named _plat
       <timeout>10sec</timeout>
       <minBackoff>500ms</minBackoff>
       <maxBackoff>5min</maxBackoff>
+      <factor>1.25</factor>
     </discovery>
   </radio>
 </platform>
@@ -91,6 +92,11 @@ Table <<tab_radio_platform_config>> describes the properties and their default v
 | discovery / maxBackoff
 | The maximum delay (a number with a unit) before retrying a discovery request. The delay is increased after each failed request, but not beyond this value.
 | 2 min
+
+| discovery / factor
+| The factor by which the delay after a failed discovery request is incremented. After each unsuccessful discovery attempt, the delay is increased until the maximum backoff is reached.
+| 2.0
+
 |====
 
 The properties marked as _mandatory_ must be present. Otherwise, the _Radio Platform_ does not register any services at startup and remains inactive.

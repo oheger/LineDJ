@@ -144,6 +144,7 @@ class RadioPlatformComponentSpec extends ScalaTestWithActorTestKit, AnyFlatSpecL
     config.addProperty(s"$DiscoverySection.timeout", "3s")
     config.addProperty(s"$DiscoverySection.minBackoff", "2s")
     config.addProperty(s"$DiscoverySection.maxBackoff", "1min")
+    config.addProperty(s"$DiscoverySection.factor", 1.25)
 
     helper.activate(config)
 
@@ -154,7 +155,8 @@ class RadioPlatformComponentSpec extends ScalaTestWithActorTestKit, AnyFlatSpecL
         requestCode = Code,
         timeout = 3.seconds,
         minBackoff = 2.seconds,
-        maxBackoff = 1.minute
+        maxBackoff = 1.minute,
+        incrementFactor = 1.25
       ),
       Timeout(12.seconds)
     )
