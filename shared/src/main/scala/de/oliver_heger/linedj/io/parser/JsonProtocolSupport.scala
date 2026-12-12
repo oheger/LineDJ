@@ -18,6 +18,8 @@ package de.oliver_heger.linedj.io.parser
 
 import spray.json.*
 
+import scala.concurrent.duration.{DurationLong, FiniteDuration}
+
 /**
   * An object providing some helper functionality for dealing with JSON
   * serialization and deserialization.
@@ -38,3 +40,14 @@ object JsonProtocolSupport:
       case _ => deserializationError("String expected with an enum literal.")
 
     override def write(obj: T): JsValue = JsString(obj.toString)
+
+  /**
+    * A format for [[FiniteDuration]] objects.
+    */
+  given durationFormat: RootJsonFormat[FiniteDuration] = new RootJsonFormat[FiniteDuration]:
+    override def read(json: JsValue): FiniteDuration =
+      json match
+        case JsNumber(value) => value.longValue.millis
+        case o => deserializationError(s"Numeric value expected, but got '$o'.")
+
+    override def write(obj: FiniteDuration): JsValue = JsNumber(obj.toMillis)

@@ -16,12 +16,15 @@
 
 package de.oliver_heger.linedj.io.parser
 
+import de.oliver_heger.linedj.io.parser.JsonProtocolSupport.given
 import de.oliver_heger.linedj.io.parser.JsonProtocolSupportSpec.{TestResult, TestStatus}
 import org.scalatest.Inspectors.forEvery
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import spray.json.*
 import spray.json.DefaultJsonProtocol.*
+
+import scala.concurrent.duration.{DurationInt, FiniteDuration}
 
 object JsonProtocolSupportSpec extends DefaultJsonProtocol:
   /**
@@ -70,3 +73,23 @@ class JsonProtocolSupportSpec extends AnyFlatSpec with Matchers:
       jsonAst.convertTo[TestResult]
 
     exception.getMessage should include("with an enum literal")
+
+  "durationFormat" should "support serialization" in :
+    val testDuration = 2.hours + 17.minutes + 11.seconds
+
+    val jsonAst = testDuration.toJson
+    val json = jsonAst.prettyPrint
+
+    val jsonAst2 = json.parseJson
+    val testDuration2 = jsonAst2.convertTo[FiniteDuration]
+
+    testDuration2 should be(testDuration)
+
+  it should "handle unexpected input" in :
+    val invalidDurationJson = """"foo""""
+    val jsonAst = invalidDurationJson.parseJson
+
+    val exception = intercept[DeserializationException]:
+      jsonAst.convertTo[FiniteDuration]
+
+    exception.getMessage should include("foo")
