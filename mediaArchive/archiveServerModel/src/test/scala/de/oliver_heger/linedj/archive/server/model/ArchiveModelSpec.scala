@@ -23,6 +23,8 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import spray.json.*
 
+import scala.concurrent.duration.DurationInt
+
 /**
   * Test class for [[ArchiveModel]].
   */
@@ -101,3 +103,32 @@ class ArchiveModelSpec extends AnyFlatSpec with Matchers with ArchiveModel.Archi
     )
 
     checkSerialization(downloadInfo)
+
+  it should "work for statistics" in :
+    val archive1Statistics = ArchiveModel.ArchiveStatistics(
+      numberOfFiles = 100,
+      size = 100000,
+      playbackDuration = 12.hours,
+      unknownDuration = false
+    )
+    val archive2Statistics = ArchiveModel.ArchiveStatistics(
+      numberOfFiles = 50,
+      size = 75000,
+      playbackDuration = 9.hours,
+      unknownDuration = true
+    )
+    val aggregatedStatistics = ArchiveModel.ArchiveStatistics(
+      numberOfFiles = 150,
+      size = 175000,
+      playbackDuration = 21.hours,
+      unknownDuration = true
+    )
+    val serverStatistics = ArchiveModel.ServerStatistics(
+      aggregatedStatistics = aggregatedStatistics,
+      archiveStatistics = Map(
+        "archive1" -> archive1Statistics,
+        "archive2" -> archive2Statistics
+      )
+    )
+
+    checkSerialization(serverStatistics)

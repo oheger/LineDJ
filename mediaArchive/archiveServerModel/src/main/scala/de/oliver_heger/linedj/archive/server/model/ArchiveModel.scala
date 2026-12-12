@@ -17,10 +17,13 @@
 package de.oliver_heger.linedj.archive.server.model
 
 import de.oliver_heger.linedj.io.parser.JsonProtocolSupport
+import de.oliver_heger.linedj.io.parser.JsonProtocolSupport.given
 import de.oliver_heger.linedj.shared.archive.media.MediaFileUri
 import de.oliver_heger.linedj.shared.archive.metadata.{Checksums, MediaMetadata}
 import org.apache.pekko.http.scaladsl.marshallers.sprayjson.SprayJsonSupport
 import spray.json.{DefaultJsonProtocol, JsString, JsValue, JsonFormat, RootJsonFormat, deserializationError}
+
+import scala.concurrent.duration.FiniteDuration
 
 /**
   * A module that defines the API model and JSON formats for the archive server
@@ -174,6 +177,35 @@ object ArchiveModel:
                                          archiveName: String)
 
   /**
+    * A data class storing statistics about an archive. The class aggregates
+    * some data over the media files contained in this archive. Since the
+    * duration of a media file is optional information, the aggregated duration
+    * may be incomplete. This is reflected by a boolean flag.
+    *
+    * @param numberOfFiles    the number of media files in the archive
+    * @param size             the aggregated size of media files (in bytes)
+    * @param playbackDuration the aggregated playback duration
+    * @param unknownDuration  flag if playback duration is incomplete
+    */
+  final case class ArchiveStatistics(numberOfFiles: Int,
+                                     size: Long,
+                                     playbackDuration: FiniteDuration,
+                                     unknownDuration: Boolean)
+
+  /**
+    * A data class storing statistics about a whole archive server.
+    *
+    * The class holds an [[ArchiveStatistics]] object with aggregated 
+    * information about all archives managed by the server. Then the statistics
+    * for the single archives can be queried as well.
+    *
+    * @param aggregatedStatistics the aggregated server statistics
+    * @param archiveStatistics    a map with statistics for single archives
+    */
+  final case class ServerStatistics(aggregatedStatistics: ArchiveStatistics,
+                                    archiveStatistics: Map[String, ArchiveStatistics])
+
+  /**
     * A trait providing JSON converters for the classes of the archive data
     * model. By mixing in this trait, classes can get capabilities to do JSON
     * serialization with model classes.
@@ -217,4 +249,8 @@ object ArchiveModel:
     given mediaFileInfoFormat: RootJsonFormat[MediaFileInfo] = jsonFormat3(MediaFileInfo.apply)
 
     given mediaFileDownloadInfoFormat: RootJsonFormat[MediaFileDownloadInfo] = jsonFormat2(MediaFileDownloadInfo.apply)
+
+    given archiveStatisticsFormat: RootJsonFormat[ArchiveStatistics] = jsonFormat4(ArchiveStatistics.apply)
+
+    given serverStatisticsFormat: RootJsonFormat[ServerStatistics] = jsonFormat2(ServerStatistics.apply)
   end ArchiveJsonSupport
