@@ -283,6 +283,16 @@ object Routes extends ArchiveModel.ArchiveJsonSupport:
         MediaFileResolver.toOptionalSource(resolver(fileID, downloadInfo)).map: optSource =>
           optSource.map(src => (downloadInfo, src))
 
+    /** The route to query statistics information. */
+    val statisticsRoute = concat(
+      pathEnd:
+        get:
+          val futStatistics = contentActor.ask[ArchiveModel.ServerStatistics]: ref =>
+            ArchiveCommands.ReadArchiveContentCommand.GetStatistics(ref)
+          onSuccess(futStatistics): statistics =>
+            complete(statistics)
+    )
+
     val baseRoute = concat(
       pathPrefix("media"):
         concat(
@@ -300,7 +310,9 @@ object Routes extends ArchiveModel.ArchiveJsonSupport:
             )
         ),
       pathPrefix("files" / Segment): fileID =>
-        mediaFilesRoute(fileID)
+        mediaFilesRoute(fileID),
+      pathPrefix("statistics"):
+        statisticsRoute
     )
     val archiveRoute = optCustomRoute.fold(baseRoute): customRoute =>
       concat(baseRoute, customRoute)

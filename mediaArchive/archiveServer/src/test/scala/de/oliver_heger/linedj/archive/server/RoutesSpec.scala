@@ -640,6 +640,26 @@ class RoutesSpec extends AnyFlatSpec with BeforeAndAfterAll with BeforeAndAfterE
       val fileData = responseAs[String]
       fileData should be(TestMp3Data.drop(offset))
 
+  it should "define a route to query statistics" in :
+    val serverStatistics = ArchiveModel.ServerStatistics(
+      aggregatedStatistics = ArchiveModel.ArchiveStatistics(
+        numberOfFiles = 159,
+        size = 20261213212330L,
+        playbackDuration = 88.hours,
+        unknownDuration = false
+      ),
+      archiveStatistics = Map.empty
+    )
+    val contentBehavior = Behaviors.receiveMessagePartial[ArchiveContentActor.ArchiveContentCommand]:
+      case ArchiveCommands.ReadArchiveContentCommand.GetStatistics(replyTo) =>
+        replyTo ! serverStatistics
+        Behaviors.stopped
+
+    val contentActor = testKit.spawn(contentBehavior)
+    Get(s"/api/archive/statistics") ~> testRoute(contentActor) ~> check:
+      status should be(StatusCodes.OK)
+      responseAs[ArchiveModel.ServerStatistics] should be(serverStatistics)
+
   it should "support a custom route" in :
     val contentActor = testKit.spawn(ArchiveContentActor.behavior())
     val customRoute = pathPrefix("test"):
