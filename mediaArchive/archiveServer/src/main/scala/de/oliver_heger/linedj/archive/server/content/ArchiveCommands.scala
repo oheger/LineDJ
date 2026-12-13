@@ -95,6 +95,14 @@ object ArchiveCommands:
       * @param replyTo the actor to receive the response
       */
     case GetUpdateTime(replyTo: ActorRef[ArchiveUpdateTime])
+
+    /**
+      * A command to query statistics about the content managed by this archive
+      * server.
+      *
+      * @param replyTo the actor to receive the response
+      */
+    case GetStatistics(replyTo: ActorRef[ArchiveModel.ServerStatistics])
   end ReadArchiveContentCommand
 
   /**

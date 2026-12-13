@@ -19,9 +19,9 @@ package de.oliver_heger.linedj.archive.server.content
 import de.oliver_heger.linedj.archive.server.model.ArchiveModel
 import de.oliver_heger.linedj.shared.archive.media.MediaFileUri
 import de.oliver_heger.linedj.shared.archive.metadata.{Checksums, MediaMetadata}
-import org.apache.pekko.actor.testkit.typed.scaladsl.ScalaTestWithActorTestKit
-import org.apache.pekko.actor.typed.ActorRef
+import org.apache.pekko.actor.testkit.typed.scaladsl.{ScalaTestWithActorTestKit, TestProbe}
 import org.apache.pekko.actor.typed.scaladsl.Behaviors
+import org.apache.pekko.actor.typed.{ActorRef, Behavior}
 import org.scalatest.Inspectors.forEvery
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpecLike
@@ -736,3 +736,54 @@ class ArchiveContentActorSpec extends ScalaTestWithActorTestKit with AnyFlatSpec
     val response1 = probe.expectMessageType[ArchiveCommands.ArchiveUpdateTime]
     val response2 = probe.expectMessageType[ArchiveCommands.ArchiveUpdateTime]
     response1 should not be response2
+
+  /**
+    * Sets up a test actor for a test against a statistics actor and also a
+    * test probe to represent the statistics actor. It is then possible to test
+    * whether the statistics actor receives the expected messages.
+    *
+    * @return a tuple with the test actor and the statistics probe
+    */
+  private def createActorForStatisticsTest():
+  (ActorRef[ArchiveContentActor.ArchiveContentCommand], TestProbe[ArchiveStatisticsActor.StatisticsCommand]) =
+    val probe = testKit.createTestProbe[ArchiveStatisticsActor.StatisticsCommand]()
+    val testBehavior = Behaviors.monitor(probe.ref, Behaviors.ignore)
+    val statisticsFactory = new ArchiveStatisticsActor.Factory:
+      override def apply(): Behavior[ArchiveStatisticsActor.StatisticsCommand] = testBehavior
+
+    (testKit.spawn(ArchiveContentActor.behavior(statsActorFactory = statisticsFactory)), probe)
+
+  it should "propagate an AddMedium command to the statistics actor" in :
+    val mediumDetails = createMedium(1)
+    val (contentActor, statisticsProbe) = createActorForStatisticsTest()
+
+    contentActor ! ArchiveCommands.UpdateArchiveContentCommand.AddMedium(mediumDetails)
+
+    val expectedCommand = ArchiveStatisticsActor.StatisticsCommand.AddMedium(
+      mediumID = mediumDetails.overview.id,
+      archiveName = mediumDetails.archiveName
+    )
+    statisticsProbe.expectMessage(expectedCommand)
+
+  it should "propagate an AddMediaFile command to the statistics actor" in :
+    val mediumID = Checksums.MediumChecksum("test-medium-id")
+    val metadata = MediaMetadata(size = 20261213205855L, checksum = "test-media-file")
+    val (contentActor, statisticsProbe) = createActorForStatisticsTest()
+
+    contentActor ! ArchiveCommands.UpdateArchiveContentCommand.AddMediaFile(
+      mediumID = mediumID,
+      metadata = metadata,
+      fileUri = MediaFileUri("test-file-uri")
+    )
+
+    val expectedCommand = ArchiveStatisticsActor.StatisticsCommand.AddMediaFile(mediumID, metadata)
+    statisticsProbe.expectMessage(expectedCommand)
+
+  it should "answer a request for statistics" in :
+    val probeClient = testKit.createTestProbe[ArchiveModel.ServerStatistics]()
+    val (contentActor, statisticsProbe) = createActorForStatisticsTest()
+
+    contentActor ! ArchiveCommands.ReadArchiveContentCommand.GetStatistics(probeClient.ref)
+
+    val expectedCommand = ArchiveStatisticsActor.StatisticsCommand.GetStatistics(probeClient.ref)
+    statisticsProbe.expectMessage(expectedCommand)

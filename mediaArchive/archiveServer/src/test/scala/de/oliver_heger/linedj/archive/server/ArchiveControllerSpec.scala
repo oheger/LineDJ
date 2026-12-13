@@ -62,7 +62,7 @@ class ArchiveControllerSpec(testSystem: classics.ActorSystem) extends TestKit(te
                                  contentActor: ActorRef[ArchiveContentActor.ArchiveContentCommand]):
   ManagingActorFactory =
     val contentBehavior = mock[Behavior[ArchiveContentActor.ArchiveContentCommand]]
-    doReturn(contentBehavior).when(contentActorFactory).apply(null)
+    doReturn(contentBehavior).when(contentActorFactory).apply(null, null)
 
     new ManagingActorFactory:
       override val management: ActorManagement = new ActorManagement {}

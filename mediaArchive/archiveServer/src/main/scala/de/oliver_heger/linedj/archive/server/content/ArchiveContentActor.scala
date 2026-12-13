@@ -81,31 +81,37 @@ object ArchiveContentActor:
     /**
       * Returns a [[Behavior]] for creating a new actor instance.
       *
-      * @param fileActorFactory the factory to create the actor that manages
-      *                         media files
+      * @param fileActorFactory  the factory for the media files actor
+      * @param statsActorFactory the factory for the statistics actor
       * @return the [[Behavior]] for the new actor instance
       */
-    def apply(fileActorFactory: MediaFileActor.Factory = MediaFileActor.behavior): Behavior[ArchiveContentCommand]
+    def apply(fileActorFactory: MediaFileActor.Factory = MediaFileActor.behavior,
+              statsActorFactory: ArchiveStatisticsActor.Factory = ArchiveStatisticsActor.behavior):
+    Behavior[ArchiveContentCommand]
   end Factory
 
   /**
     * A default [[Factory]] instance that can be used to create new actor
     * instances.
     */
-  final val behavior: Factory = fileActorFactory => setUpBehavior(fileActorFactory).narrow
+  final val behavior: Factory = (fileActorFactory, statsActorFactory) =>
+    setUpBehavior(fileActorFactory, statsActorFactory).narrow
 
   /**
     * Returns the [[Behavior]] of a new actor instance.
     *
-    * @param fileActorFactory the factory to create a media file actor
+    * @param fileActorFactory  the factory to create a media file actor
+    * @param statsActorFactory the factory for the statistics actor
     * @return the [[Behavior]] of the new instance
     */
-  private def setUpBehavior(fileActorFactory: MediaFileActor.Factory): Behavior[CommandType] =
+  private def setUpBehavior(fileActorFactory: MediaFileActor.Factory,
+                            statsActorFactory: ArchiveStatisticsActor.Factory): Behavior[CommandType] =
     Behaviors.setup[CommandType]: ctx =>
       import ctx.executionContext
       val artistIdManager = ctx.spawn(IdManagerActor.newInstance(ArtistIDPrefix), "artistIdManager")
       val albumIdManager = ctx.spawn(IdManagerActor.newInstance(AlbumIDPrefix), "albumIdManager")
       val fileManager = ctx.spawn(fileActorFactory(), "fileActor")
+      val statisticsActor = ctx.spawn(statsActorFactory(), "statisticsActor")
 
       // A large timeout for ask operations. Timeouts are actually handled by clients of this actor.
       given Timeout(1.hour)
@@ -125,10 +131,12 @@ object ArchiveContentActor:
         Behaviors.receiveMessage:
           case ArchiveCommands.UpdateArchiveContentCommand.AddMedium(medium) =>
             ctx.log.info("Added medium {}.", medium.overview)
+            statisticsActor ! ArchiveStatisticsActor.StatisticsCommand.AddMedium(medium.id, medium.archiveName)
             val (_, nextMediaContent) = contentActorFor(ctx, mediaContent, medium.id, artistIdManager, albumIdManager)
             handle(medium.overview :: mediaOverviews, media + (medium.id -> medium), nextMediaContent, now)
 
           case ArchiveCommands.UpdateArchiveContentCommand.AddMediaFile(mediumID, fileUri, metadata) =>
+            statisticsActor ! ArchiveStatisticsActor.StatisticsCommand.AddMediaFile(mediumID, metadata)
             val (actor, nextMediaContent) = contentActorFor(
               ctx,
               mediaContent,
@@ -170,6 +178,10 @@ object ArchiveContentActor:
 
           case ArchiveCommands.ReadArchiveContentCommand.GetUpdateTime(replyTo) =>
             replyTo ! ArchiveCommands.ArchiveUpdateTime(updateTime)
+            Behaviors.same
+
+          case ArchiveCommands.ReadArchiveContentCommand.GetStatistics(replyTo) =>
+            statisticsActor ! ArchiveStatisticsActor.StatisticsCommand.GetStatistics(replyTo)
             Behaviors.same
 
           case req@ArchiveCommands.ReadMediumContentCommand.GetArtists(mediumID, replyTo) =>
