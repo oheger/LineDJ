@@ -65,6 +65,11 @@
     <f:icon resource="songs.png"/>
   </a:action>
 
+  <!-- The action for showing statistics about the archive server. -->
+  <a:action name="serverStatisticsAction" textres="act_statistics_text"
+            tooltipres="act_statistics_tip" mnemonicres="act_statistics_mnemo"
+            taskBean="statisticsTask"/>
+
   <!-- The main menu -->
   <a:menubar name="mainMenu">
     <a:menu textres="menu_file_text" mnemonicres="menu_file_mnemo">
@@ -78,6 +83,9 @@
       <a:separator/>
       <a:menuitem actionName="addArtistAlbumSongsAction"/>
       <a:menuitem actionName="addAlbumSongsAction"/>
+    </a:menu>
+    <a:menu textres="menu_statistics_text" mnemonicres="menu_statistics_mnemo">
+      <a:menuitem actionName="serverStatisticsAction"/>
     </a:menu>
   </a:menubar>
 
@@ -376,5 +384,18 @@
       <di:param refName="comp:tableArtistSongs"/>
       <di:param value="true"/>
     </di:constructor>
+  </di:bean>
+
+  <!-- Command and task for the server statistics dialog. -->
+  <di:bean name="openStatisticsDialogCommand"
+           beanClassName="net.sf.jguiraffe.gui.app.OpenWindowCommand">
+    <di:constructor>
+      <di:param value="classpath:statistics.jelly"/>
+    </di:constructor>
+  </di:bean>
+
+  <di:bean name="statisticsTask"
+           beanClassName="net.sf.jguiraffe.gui.app.CommandActionTask">
+    <di:setProperty property="commandBeanName" value="openStatisticsDialogCommand"/>
   </di:bean>
 </j:jelly>

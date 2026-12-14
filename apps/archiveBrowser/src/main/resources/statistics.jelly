@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<!--
+
+    Copyright 2015-2026 The Developers Team.
+
+    Licensed under the Apache License, Version 2.0 (the "License")
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+-->
+<!-- The Jelly script defining the dialog with statistics about the archive
+     server.
+-->
+<j:jelly xmlns:j="jelly:core" xmlns:di="diBuilder" xmlns:f="formBuilder"
+         xmlns:a="actionBuilder" xmlns:w="windowBuilder">
+
+  <!-- The model of the statistics table. -->
+  <di:bean name="statisticsTableModel" beanClassName="java.util.ArrayList"/>
+
+  <!-- The controller managing the dialog. -->
+  <di:bean name="statisticsController"
+           beanClassName="de.oliver_heger.linedj.apps.archive.browser.StatisticsController">
+    <di:constructor>
+      <di:param refName="jguiraffe.applicationContext"/>
+      <di:param refName="archiveService"/>
+      <di:param refName="LineDJ_ExecutionContext"/>
+      <di:param refName="jguiraffe.guiSynchronizer"/>
+      <di:param refName="comp:txtNumberOfFiles"/>
+      <di:param refName="comp:txtFileSize"/>
+      <di:param refName="comp:txtPlaybackDuration"/>
+      <di:param refName="comp:tableStatistics"/>
+      <di:param refName="comp:txtStatus"/>
+      <di:param refName="comp:btnClose"/>
+    </di:constructor>
+  </di:bean>
+
+  <!-- Dialog window -->
+  <w:dialog titleres="stats_title" center="true">
+    <f:borderlayout leftMargin="4dlu" topMargin="4dlu" rightMargin="4dlu" bottomMargin="4dlu"
+                    northGap="5dlu" southGap="5dlu"/>
+
+    <!-- The aggregated statistics. -->
+    <f:panel>
+      <f:borderconstr name="NORTH"/>
+      <f:percentlayout columns="4dlu end/preferred 3dlu end/preferred(2cm)/100 4dlu"
+                       rows="4dlu preferred 3dlu preferred 3dlu preferred 3dlu preferred 4dlu"/>
+      <f:label textres="stats_lab_number_of_files">
+        <f:percentconstr col="1" row="1"/>
+      </f:label>
+      <f:statictext name="txtNumberOfFiles">
+        <f:percentconstr col="3" row="1"/>
+      </f:statictext>
+      <f:label textres="stats_lab_file_size">
+        <f:percentconstr col="1" row="3"/>
+      </f:label>
+      <f:statictext name="txtFileSize">
+        <f:percentconstr col="3" row="3"/>
+      </f:statictext>
+      <f:label textres="stats_lab_duration">
+        <f:percentconstr col="1" row="5"/>
+      </f:label>
+      <f:statictext name="txtPlaybackDuration">
+        <f:percentconstr col="3" row="5"/>
+      </f:statictext>
+      <f:statictext name="txtStatus">
+        <f:percentconstr col="1" row="7" spanx="3"/>
+      </f:statictext>
+    </f:panel>
+
+    <!-- The statistics for the single archives. -->
+    <f:table name="tableStatistics" model="statisticsTableModel" multiSelection="false"
+             scrollHeight="200">
+      <f:borderconstr name="CENTER"/>
+      <f:column name="name" percentWidth="40" headerres="stats_tcol_archive"
+                columnClass="String"/>
+      <f:column name="numberOfFiles" percentWidth="20" headerres="stats_tcol_files"/>
+      <f:column name="size" percentWidth="20" headerres="stats_tcol_size"
+                columnClass="String"/>
+      <f:column name="playbackDuration" percentWidth="20" headerres="stats_tcol_duration"
+                columnClass="String"/>
+    </f:table>
+
+    <!-- The button bar -->
+    <f:panel>
+      <f:borderconstr name="SOUTH"/>
+      <f:buttonlayout/>
+      <f:button name="btnClose" textres="stats_btn_close"
+                mnemonicres="stats_btn_close_mnemo" default="true" cancel="true"/>
+    </f:panel>
+
+    <w:controller beanName="statisticsController"/>
+  </w:dialog>
+
+  <!-- Register the controller as listener on the buttons. -->
+  <a:eventListener component="btnClose" eventType="ACTION" beanName="statisticsController"/>
+
+</j:jelly>
