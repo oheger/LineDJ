@@ -19,7 +19,9 @@ package de.oliver_heger.linedj.archive.server.content
 import de.oliver_heger.linedj.archive.server.model.ArchiveModel
 import de.oliver_heger.linedj.shared.archive.media.MediaFileUri
 import de.oliver_heger.linedj.shared.archive.metadata.{Checksums, MediaMetadata}
+import org.apache.pekko.NotUsed
 import org.apache.pekko.actor.typed.ActorRef
+import org.apache.pekko.stream.scaladsl.Source
 
 /**
   * A module that defines different command classes for the interaction with
@@ -103,6 +105,14 @@ object ArchiveCommands:
       * @param replyTo the actor to receive the response
       */
     case GetStatistics(replyTo: ActorRef[ArchiveModel.ServerStatistics])
+
+    /**
+      * A command to request a stream source that can be used to iterate over
+      * all media files located in the archives managed by this server, grouped
+      * by albums. This can be used to gather information about all files, e.g.
+      * to calculate statistics.
+      */
+    case GetMediaFilesSource(replyTo: ActorRef[MediaFilesSource])
   end ReadArchiveContentCommand
 
   /**
@@ -268,3 +278,26 @@ object ArchiveCommands:
     * @param timestamp a timestamp for the last update of the archive content
     */
   final case class ArchiveUpdateTime(timestamp: Long) extends AnyVal
+
+  /**
+    * A data class that is used for an iteration over all media files known to 
+    * this server grouped by their albums.
+    *
+    * @param mediumID the ID of the medium hosting the album
+    * @param album    data about the album
+    * @param songs    metadata about the songs of this album
+    */
+  final case class MediaFileIterationItem(mediumID: Checksums.MediumChecksum,
+                                          album: ArchiveModel.AlbumInfo,
+                                          songs: List[MediaMetadata])
+
+  /**
+    * A data class representing the response for a request to iterate over the
+    * media files known to the server. The iteration is done via a stream that
+    * goes over all media, the albums they contain, and finally the songs on
+    * the albums. The elements of the iteration are [[MediaFileIterationItem]]
+    * objects combining albums with their songs.
+    *
+    * @param source the [[Source]] allowing an iteration over all media files
+    */
+  final case class MediaFilesSource(source: Source[MediaFileIterationItem, NotUsed])

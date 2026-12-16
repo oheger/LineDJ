@@ -17,11 +17,15 @@
 package de.oliver_heger.linedj.archive.server.content
 
 import de.oliver_heger.linedj.archive.server.model.ArchiveModel
-import de.oliver_heger.linedj.shared.archive.metadata.Checksums
+import de.oliver_heger.linedj.shared.archive.metadata.{Checksums, MediaMetadata}
+import org.apache.pekko.NotUsed
 import org.apache.pekko.actor.typed.scaladsl.{ActorContext, Behaviors}
-import org.apache.pekko.actor.typed.{ActorRef, Behavior}
+import org.apache.pekko.actor.typed.{ActorRef, ActorSystem, Behavior}
+import org.apache.pekko.actor.typed.scaladsl.AskPattern.*
+import org.apache.pekko.stream.scaladsl.Source
 import org.apache.pekko.util.Timeout
 
+import scala.concurrent.ExecutionContext
 import scala.concurrent.duration.DurationInt
 import scala.util.{Failure, Success}
 
@@ -69,6 +73,16 @@ object ArchiveContentActor:
   end InternalArchiveContentCommand
 
   /**
+    * An internally used data class to associate an actor to manage the content
+    * of a medium with the ID of this medium.
+    *
+    * @param mediumID    the medium ID
+    * @param mediumActor the actor responsible for this medium
+    */
+  private case class MediumWithActor(mediumID: Checksums.MediumChecksum,
+                                     mediumActor: ActorRef[MediumContentActor.MediumContentCommand])
+
+  /**
     * A type collecting all commands this actor needs to handle. This is the
     * combination of the public commands and the internal commands.
     */
@@ -112,6 +126,8 @@ object ArchiveContentActor:
       val albumIdManager = ctx.spawn(IdManagerActor.newInstance(AlbumIDPrefix), "albumIdManager")
       val fileManager = ctx.spawn(fileActorFactory(), "fileActor")
       val statisticsActor = ctx.spawn(statsActorFactory(), "statisticsActor")
+
+      given ActorSystem[?] = ctx.system
 
       // A large timeout for ask operations. Timeouts are actually handled by clients of this actor.
       given Timeout(1.hour)
@@ -182,6 +198,11 @@ object ArchiveContentActor:
 
           case ArchiveCommands.ReadArchiveContentCommand.GetStatistics(replyTo) =>
             statisticsActor ! ArchiveStatisticsActor.StatisticsCommand.GetStatistics(replyTo)
+            Behaviors.same
+
+          case ArchiveCommands.ReadArchiveContentCommand.GetMediaFilesSource(replyTo) =>
+            val source = createMediaFilesSource(mediaContent)
+            replyTo ! ArchiveCommands.MediaFilesSource(source)
             Behaviors.same
 
           case req@ArchiveCommands.ReadMediumContentCommand.GetArtists(mediumID, replyTo) =>
@@ -271,3 +292,29 @@ object ArchiveContentActor:
     * @return the current time
     */
   private def now: Long = System.nanoTime()
+
+  /**
+    * Creates a [[Source]] that allows the iteration over all albums and songs
+    * managed by the provided content actors.
+    *
+    * @param contentActors the content actors for the known media
+    * @param timeout       the timeout for querying actors
+    * @param system        the actor system
+    * @param ec            the execution context
+    * @return the [[Source]] for the iteration
+    */
+  private def createMediaFilesSource(contentActors: MediaContentMap)
+                                    (using timeout: Timeout, system: ActorSystem[?], ec: ExecutionContext):
+  Source[ArchiveCommands.MediaFileIterationItem, NotUsed] =
+    Source(contentActors.toList)
+      .mapAsync(8): (medium, actor) =>
+        actor.ask[ArchiveCommands.GetMediumDataResponse[ArchiveModel.AlbumInfo]]: ref =>
+          ArchiveCommands.ReadMediumContentCommand.GetAlbums(medium, ref)
+        .map(_ -> MediumWithActor(medium, actor))
+      .mapConcat: (albums, mediumActor) =>
+        albums.optResult.getOrElse(Nil).map(_ -> mediumActor)
+      .mapAsync(4): (album, mediumActor) =>
+        mediumActor.mediumActor.ask[ArchiveCommands.GetMediumDataResponse[MediaMetadata]]: ref =>
+          ArchiveCommands.ReadMediumContentCommand.GetSongsForAlbum(mediumActor.mediumID, album.id, ref)
+        .map: response =>
+          ArchiveCommands.MediaFileIterationItem(mediumActor.mediumID, album, response.optResult.getOrElse(Nil))

@@ -22,9 +22,10 @@ import de.oliver_heger.linedj.shared.archive.metadata.{Checksums, MediaMetadata}
 import org.apache.pekko.actor.testkit.typed.scaladsl.{ScalaTestWithActorTestKit, TestProbe}
 import org.apache.pekko.actor.typed.scaladsl.Behaviors
 import org.apache.pekko.actor.typed.{ActorRef, Behavior}
+import org.apache.pekko.stream.scaladsl.Sink
 import org.scalatest.Inspectors.forEvery
 import org.scalatest.OptionValues
-import org.scalatest.flatspec.AnyFlatSpecLike
+import org.scalatest.flatspec.AsyncFlatSpecLike
 import org.scalatest.matchers.should.Matchers
 
 import java.util.Locale
@@ -269,8 +270,7 @@ end ArchiveContentActorSpec
 /**
   * Test class for [[ArchiveContentActor]].
   */
-class ArchiveContentActorSpec extends ScalaTestWithActorTestKit with AnyFlatSpecLike with Matchers
-  with OptionValues:
+class ArchiveContentActorSpec extends ScalaTestWithActorTestKit, AsyncFlatSpecLike, Matchers, OptionValues:
 
   import ArchiveContentActorSpec.*
 
@@ -281,6 +281,7 @@ class ArchiveContentActorSpec extends ScalaTestWithActorTestKit with AnyFlatSpec
     contentActor ! ArchiveCommands.ReadArchiveContentCommand.GetMedia(probe.ref)
 
     probe.expectMessage(ArchiveCommands.GetMediaResponse(Nil))
+    succeed
 
   it should "return overview information of the managed media" in :
     val media = (1 to 8) map createMedium
@@ -328,6 +329,7 @@ class ArchiveContentActorSpec extends ScalaTestWithActorTestKit with AnyFlatSpec
 
     val expectedResult = ArchiveCommands.GetMediumDataResponse[ArchiveModel.ArtistInfo](artistsRequest, None)
     probe.expectMessage(expectedResult)
+    succeed
 
   it should "return information about the artists of a medium" in :
     val contentActor = testKit.spawn(ArchiveContentActor.behavior())
@@ -451,6 +453,7 @@ class ArchiveContentActorSpec extends ScalaTestWithActorTestKit with AnyFlatSpec
 
     val expectedResult = ArchiveCommands.GetMediumDataResponse[MediaMetadata](songsRequest, None)
     probe.expectMessage(expectedResult)
+    succeed
 
   it should "return an undefined result when querying songs of a non-existing artist" in :
     val contentActor = testKit.spawn(ArchiveContentActor.behavior())
@@ -466,6 +469,7 @@ class ArchiveContentActorSpec extends ScalaTestWithActorTestKit with AnyFlatSpec
 
     val expectedResult = ArchiveCommands.GetMediumDataResponse[MediaMetadata](songsRequest, None)
     probe.expectMessage(expectedResult)
+    succeed
 
   it should "return the songs of a specific album" in :
     val contentActor = testKit.spawn(ArchiveContentActor.behavior())
@@ -502,6 +506,7 @@ class ArchiveContentActorSpec extends ScalaTestWithActorTestKit with AnyFlatSpec
 
     val expectedResult = ArchiveCommands.GetMediumDataResponse[MediaMetadata](songsRequest, None)
     probe.expectMessage(expectedResult)
+    succeed
 
   it should "return an undefined result when querying songs of a non-existing album" in :
     val contentActor = testKit.spawn(ArchiveContentActor.behavior())
@@ -517,6 +522,7 @@ class ArchiveContentActorSpec extends ScalaTestWithActorTestKit with AnyFlatSpec
 
     val expectedResult = ArchiveCommands.GetMediumDataResponse[MediaMetadata](songsRequest, None)
     probe.expectMessage(expectedResult)
+    succeed
 
   it should "return the albums of a specific artist" in :
     val contentActor = testKit.spawn(ArchiveContentActor.behavior())
@@ -535,6 +541,7 @@ class ArchiveContentActorSpec extends ScalaTestWithActorTestKit with AnyFlatSpec
       val response = probe.expectMessageType[ArchiveCommands.GetMediumDataResponse[ArchiveModel.AlbumInfo]]
       response.request should be(albumsRequest)
       response.optResult.value should contain theSameElementsInOrderAs expectedResult
+    succeed
 
   it should "deduplicate the albums of a specific artist" in :
     val altAlbumName = "dire straits"
@@ -581,6 +588,7 @@ class ArchiveContentActorSpec extends ScalaTestWithActorTestKit with AnyFlatSpec
 
     val expectedResult = ArchiveCommands.GetMediumDataResponse[ArchiveModel.AlbumInfo](albumRequest, None)
     probe.expectMessage(expectedResult)
+    succeed
 
   it should "return an undefined result when querying the albums of a non-existing artist" in :
     val contentActor = testKit.spawn(ArchiveContentActor.behavior())
@@ -596,6 +604,7 @@ class ArchiveContentActorSpec extends ScalaTestWithActorTestKit with AnyFlatSpec
 
     val expectedResult = ArchiveCommands.GetMediumDataResponse[ArchiveModel.AlbumInfo](albumRequest, None)
     probe.expectMessage(expectedResult)
+    succeed
 
   it should "return the song IDs contained on a specific medium" in :
     val contentActor = testKit.spawn(ArchiveContentActor.behavior())
@@ -618,6 +627,7 @@ class ArchiveContentActorSpec extends ScalaTestWithActorTestKit with AnyFlatSpec
 
     val expectedResult = ArchiveCommands.GetMediumDataResponse[String](songsRequest, None)
     probe.expectMessage(expectedResult)
+    succeed
 
   it should "forward incoming messages about media files to the file actor" in :
     val testMedium = createMedium(17)
@@ -639,6 +649,7 @@ class ArchiveContentActorSpec extends ScalaTestWithActorTestKit with AnyFlatSpec
       metadata = song
     )
     probeFileActor.expectMessage(expectedFileCommand)
+    succeed
 
   it should "forward a request for a media file to the file actor" in :
     val fileID = "some-media-file-id"
@@ -650,6 +661,7 @@ class ArchiveContentActorSpec extends ScalaTestWithActorTestKit with AnyFlatSpec
 
     val expectedCommand = MediaFileActor.MediaFileCommand.GetFileInfo(fileID, probeClient.ref)
     probeFileActor.expectMessage(expectedCommand)
+    succeed
 
   it should "handle a command to obtain download information for a file" in :
     val contentActor = testKit.spawn(ArchiveContentActor.behavior())
@@ -764,6 +776,7 @@ class ArchiveContentActorSpec extends ScalaTestWithActorTestKit with AnyFlatSpec
       archiveName = mediumDetails.archiveName
     )
     statisticsProbe.expectMessage(expectedCommand)
+    succeed
 
   it should "propagate an AddMediaFile command to the statistics actor" in :
     val mediumID = Checksums.MediumChecksum("test-medium-id")
@@ -778,6 +791,7 @@ class ArchiveContentActorSpec extends ScalaTestWithActorTestKit with AnyFlatSpec
 
     val expectedCommand = ArchiveStatisticsActor.StatisticsCommand.AddMediaFile(mediumID, metadata)
     statisticsProbe.expectMessage(expectedCommand)
+    succeed
 
   it should "answer a request for statistics" in :
     val probeClient = testKit.createTestProbe[ArchiveModel.ServerStatistics]()
@@ -787,3 +801,43 @@ class ArchiveContentActorSpec extends ScalaTestWithActorTestKit with AnyFlatSpec
 
     val expectedCommand = ArchiveStatisticsActor.StatisticsCommand.GetStatistics(probeClient.ref)
     statisticsProbe.expectMessage(expectedCommand)
+    succeed
+
+  it should "return a Source to iterate over all media files" in :
+    val contentActor = testKit.spawn(ArchiveContentActor.behavior())
+    val medium1ID = propagateTestMedium(contentActor)
+
+    val medium2 = createMedium(2)
+    contentActor ! ArchiveCommands.UpdateArchiveContentCommand.AddMedium(medium2)
+    val medium2Songs = List(
+      createMetadata("Vangelis", "Heaven and Hell", "Heaven and Hell Part 1", 1),
+      createMetadata("Vangelis", "Heaven and Hell", "So Long Ago, So Clear", 2),
+      createMetadata("Vangelis", "Albedo 0.39", "Pulstar", 1),
+      createMetadata("Vangelis", "Albedo 0.39", "Freefall", 2),
+      createMetadata("Jean-Michel Jarre", "Oxygene", "Oxygene Part 1", 1),
+      createMetadata("Jean-Michel Jarre", "Oxygene", "Oxygene Part 2", 2)
+    )
+    medium2Songs.foreach: song =>
+      contentActor ! ArchiveCommands.UpdateArchiveContentCommand.AddMediaFile(
+        mediumID = medium2.id,
+        fileUri = createFileUri(song),
+        metadata = song
+      )
+
+    val probe = testKit.createTestProbe[ArchiveCommands.MediaFilesSource]()
+    contentActor ! ArchiveCommands.ReadArchiveContentCommand.GetMediaFilesSource(probe.ref)
+    val sourceResponse = probe.expectMessageType[ArchiveCommands.MediaFilesSource]
+
+    sourceResponse.source.runWith(Sink.seq) map : items =>
+      val expectedSongsByAlbum = (createSongData().toList ++ medium2Songs).groupBy(_.album.get) +
+        ("" -> List(unassignedSong))
+      items.map(_.album.albumName).toSet should contain allElementsOf expectedSongsByAlbum.keySet
+      expectedSongsByAlbum.foreach: (albumName, expectedSongs) =>
+        val item = items.find(_.album.albumName == albumName).value
+        item.songs should contain theSameElementsAs expectedSongs
+      items.map(_.album.albumName) should contain theSameElementsAs expectedSongsByAlbum.keySet
+
+      val albumsByMedia = items.groupBy(_.mediumID).map(e => e._1 -> e._2.map(_.album.albumName))
+      albumsByMedia.keySet should contain only(medium1ID, medium2.id)
+      albumsByMedia(medium1ID) should contain theSameElementsAs (albums.keySet + "")
+      albumsByMedia(medium2.id) should contain theSameElementsAs List("Heaven and Hell", "Albedo 0.39", "Oxygene")
