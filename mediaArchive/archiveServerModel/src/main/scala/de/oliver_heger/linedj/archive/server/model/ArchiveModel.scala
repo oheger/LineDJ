@@ -206,6 +206,67 @@ object ArchiveModel:
                                     archiveStatistics: Map[String, ArchiveStatistics])
 
   /**
+    * An enumeration that defines error codes for a validation of song and
+    * album metadata. The archive server allows checking the metadata of all
+    * known media files. The constants listed here correspond to the checks
+    * that are performed during this validation.
+    */
+  enum MetadataError:
+    /** The file's metadata does not define a title. */
+    case NoTitle
+
+    /** The file's metadata does not define an artist. */
+    case NoArtist
+
+    /** The file's metadata does not define an album. */
+    case NoAlbum
+
+    /** The file's metadata does not define the playback duration. */
+    case NoDuration
+
+    /** The file's metadata does not define a track number. */
+    case NoTrackNo
+
+    /** The file's metadata does not define an inception year. */
+    case NoInceptionYear
+
+    /** The album contains files with incomplete metadata. */
+    case MissingFileMetadata
+
+    /** The album information is inconsistent in the files of an album. */
+    case InconsistentAlbum
+
+    /** The track numbers of the album files are inconsistent. */
+    case InconsistentTrackNumber
+
+    /** The files of an album have different inception year values. */
+    case InconsistentInceptionYear
+
+    /** The minimum track number of an album is not 1. */
+    case MinimumTrackNumberNotOne
+  end MetadataError
+
+  /**
+    * A data class describing a failure detected during metadata validation.
+    *
+    * The archive server has functionality to run certain validations on the
+    * media files and albums contained in the managed archives. Each failed
+    * validation yields an instance of this data class. This information can be
+    * used to display the results of the validation.
+    *
+    * @param itemID   the ID of the item subject of validation
+    * @param mediumID the ID of the medium hosting this item
+    * @param name     the name of the item
+    * @param context  additional context information (item type-specific)
+    * @param error    the code describing the error
+    */
+  final case class MetadataValidationFailure(itemID: String,
+                                             mediumID: Checksums.MediumChecksum,
+                                             name: String,
+                                             context: String,
+                                             error: MetadataError)
+
+  /**
     * A trait providing JSON converters for the classes of the archive data
     * model. By mixing in this trait, classes can get capabilities to do JSON
     * serialization with model classes.
@@ -253,4 +314,10 @@ object ArchiveModel:
     given archiveStatisticsFormat: RootJsonFormat[ArchiveStatistics] = jsonFormat4(ArchiveStatistics.apply)
 
     given serverStatisticsFormat: RootJsonFormat[ServerStatistics] = jsonFormat2(ServerStatistics.apply)
+
+    given metadataErrorFormat: RootJsonFormat[MetadataError] =
+      JsonProtocolSupport.enumFormat[MetadataError](MetadataError.valueOf)
+
+    given metadataValidationFailureFormat: RootJsonFormat[MetadataValidationFailure] =
+      jsonFormat5(MetadataValidationFailure.apply)
   end ArchiveJsonSupport

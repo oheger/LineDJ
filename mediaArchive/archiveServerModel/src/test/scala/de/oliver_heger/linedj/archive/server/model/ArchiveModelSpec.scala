@@ -132,3 +132,14 @@ class ArchiveModelSpec extends AnyFlatSpec with Matchers with ArchiveModel.Archi
     )
 
     checkSerialization(serverStatistics)
+
+  it should "work for metadata validation failures" in :
+    val failure = ArchiveModel.MetadataValidationFailure(
+      itemID = "my-failed-validation-item",
+      mediumID = Checksums.MediumChecksum("test-medium"),
+      name = "test-item",
+      context = "test-context",
+      error = ArchiveModel.MetadataError.NoDuration
+    )
+
+    checkSerialization(failure)
