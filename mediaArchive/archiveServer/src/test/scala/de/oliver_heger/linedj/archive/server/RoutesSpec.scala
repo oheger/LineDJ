@@ -34,7 +34,7 @@ import org.apache.pekko.http.scaladsl.model.{HttpMethods, HttpRequest, StatusCod
 import org.apache.pekko.http.scaladsl.server.Directives.*
 import org.apache.pekko.http.scaladsl.server.Route
 import org.apache.pekko.http.scaladsl.testkit.ScalatestRouteTest
-import org.apache.pekko.stream.scaladsl.FileIO
+import org.apache.pekko.stream.scaladsl.{FileIO, Source}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.{BeforeAndAfterAll, BeforeAndAfterEach, OptionValues}
@@ -89,6 +89,34 @@ object RoutesSpec:
   /** A default dummy file resolver function. */
   private val DefaultFileResolverFunc: MediaFileResolver.FileResolverFunc = (_, _) =>
     Future.failed(new UnsupportedOperationException("Unexpected call."))
+
+  /**
+    * Returns complete metadata based on the given index.
+    *
+    * @param index the index
+    * @return an object with metadata derived from the index
+    */
+  private def createMetadata(index: Int): MediaMetadata =
+    MediaMetadata(
+      title = Some("Title" + index),
+      artist = Some("Artist" + index),
+      album = Some("Album" + index),
+      inceptionYear = Some(1970 + index),
+      trackNumber = Some(index),
+      duration = Some(100 + index),
+      size = 1000 + index,
+      checksum = "media-file-" + index
+    )
+
+  /**
+    * Returns a test [[ArchiveModel.AlbumInfo]] object based on the given
+    * index.
+    *
+    * @param index the index
+    * @return the album info derived from this index
+    */
+  private def createAlbumInfo(index: Int): ArchiveModel.AlbumInfo =
+    ArchiveModel.AlbumInfo("alb" + index, "Album" + index, "Artist" + index)
 end RoutesSpec
 
 /**
@@ -659,6 +687,72 @@ class RoutesSpec extends AnyFlatSpec with BeforeAndAfterAll with BeforeAndAfterE
     Get(s"/api/archive/statistics") ~> testRoute(contentActor) ~> check:
       status should be(StatusCodes.OK)
       responseAs[ArchiveModel.ServerStatistics] should be(serverStatistics)
+
+  it should "define a route for validation of metadata of media files" in :
+    val meta1 = createMetadata(1).copy(duration = None)
+    val meta2 = createMetadata(2).copy(artist = None)
+    val meta3 = createMetadata(3).copy(trackNumber = None)
+    val album1 = createAlbumInfo(1)
+    val album2 = createAlbumInfo(2)
+    val album3 = createAlbumInfo(3)
+    val otherMediumID = Checksums.MediumChecksum("other-medium")
+    val iterationData = List(
+      ArchiveCommands.MediaFileIterationItem(
+        mediumID = TestMediumID,
+        album = album1,
+        songs = List(meta1)
+      ),
+      ArchiveCommands.MediaFileIterationItem(
+        mediumID = TestMediumID,
+        album = album2,
+        songs = List(meta2)
+      ),
+      ArchiveCommands.MediaFileIterationItem(
+        mediumID = otherMediumID,
+        album = album3,
+        songs = List(meta3)
+      ),
+      ArchiveCommands.MediaFileIterationItem(
+        mediumID = otherMediumID,
+        album = createAlbumInfo(4),
+        songs = List(createMetadata(4))
+      )
+    )
+    val expectedValidationFailures = List(
+      ArchiveModel.MetadataValidationFailure(
+        itemID = meta1.checksum,
+        mediumID = TestMediumID,
+        name = meta1.title.get,
+        context = meta1.album.get,
+        error = ArchiveModel.MetadataError.NoDuration
+      ),
+      ArchiveModel.MetadataValidationFailure(
+        itemID = meta2.checksum,
+        mediumID = TestMediumID,
+        name = meta2.title.get,
+        context = meta2.album.get,
+        error = ArchiveModel.MetadataError.NoArtist
+      ),
+      ArchiveModel.MetadataValidationFailure(
+        itemID = meta3.checksum,
+        mediumID = otherMediumID,
+        name = meta3.title.get,
+        context = meta3.album.get,
+        error = ArchiveModel.MetadataError.NoTrackNo
+      )
+    )
+
+    val contentBehavior = Behaviors.receiveMessagePartial[ArchiveContentActor.ArchiveContentCommand]:
+      case ArchiveCommands.ReadArchiveContentCommand.GetMediaFilesSource(replyTo) =>
+        val source = Source(iterationData)
+        replyTo ! ArchiveCommands.MediaFilesSource(source)
+        Behaviors.stopped
+
+    val contentActor = testKit.spawn(contentBehavior)
+    Get(s"/api/archive/statistics/metadata-validation/files") ~> testRoute(contentActor) ~> check:
+      status should be(StatusCodes.OK)
+      val failures = responseAs[List[ArchiveModel.MetadataValidationFailure]]
+      failures should contain theSameElementsAs expectedValidationFailures
 
   it should "support a custom route" in :
     val contentActor = testKit.spawn(ArchiveContentActor.behavior())

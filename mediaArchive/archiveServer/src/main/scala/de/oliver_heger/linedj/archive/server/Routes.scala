@@ -16,10 +16,10 @@
 
 package de.oliver_heger.linedj.archive.server
 
-import de.oliver_heger.linedj.archive.server.content.ArchiveCommands
+import de.oliver_heger.linedj.archive.server.content.{ArchiveCommands, MetadataValidator}
 import de.oliver_heger.linedj.archive.server.model.ArchiveModel
 import de.oliver_heger.linedj.extract.id3.stream.ID3SkipStage
-import de.oliver_heger.linedj.io.stream.DropBytesStage
+import de.oliver_heger.linedj.io.stream.{DropBytesStage, ListSeparatorStage}
 import de.oliver_heger.linedj.shared.archive.metadata.{Checksums, MediaMetadata}
 import org.apache.pekko.actor as classics
 import org.apache.pekko.actor.typed.scaladsl.AskPattern.Askable
@@ -61,8 +61,8 @@ object Routes extends ArchiveModel.ArchiveJsonSupport:
 
   /**
     * Constant for the value of a boolean parameter that is interpreted as
-    * '''true''' (ignoring case). All other values are considered to mean
-    * '''false'''.
+    * **true** (ignoring case). All other values are considered to mean
+    * **false**.
     */
   private val ParamTrueValue = "true"
 
@@ -290,7 +290,20 @@ object Routes extends ArchiveModel.ArchiveJsonSupport:
           val futStatistics = contentActor.ask[ArchiveModel.ServerStatistics]: ref =>
             ArchiveCommands.ReadArchiveContentCommand.GetStatistics(ref)
           onSuccess(futStatistics): statistics =>
-            complete(statistics)
+            complete(statistics),
+      pathPrefix("metadata-validation"):
+        path("files"):
+          get:
+            val futSource = contentActor.ask[ArchiveCommands.MediaFilesSource]: ref =>
+              ArchiveCommands.ReadArchiveContentCommand.GetMediaFilesSource(ref)
+            .map: source =>
+              val validationSource = MetadataValidator.validateMediaFiles(source.source)
+              validationSource.via(ListSeparatorStage.jsonStage[ArchiveModel.MetadataValidationFailure])
+            onSuccess(futSource): source =>
+              val response = HttpResponse(
+                entity = HttpEntity(ContentTypes.`application/json`, source)
+              )
+              complete(response)
     )
 
     val baseRoute = concat(

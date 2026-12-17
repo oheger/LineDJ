@@ -62,6 +62,9 @@ The endpoint supports some optional query parameters:
 
 | /statistics
 | Returns an object with statistics about this archive server, such as the number of media files hosted, the total playback duration, etc.
+
+| /statistics / metadata-validation / files
+| Performs a validation of the metadata of hosted media files for completeness and returns a list with validation failures. The failure objects point to media files for which specific metadata properties are missing.
 |====
 
 The `/media` endpoint provides an easy means to check for changes in the content of the archive: The response contains an https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/ETag[ETag header] with a code corresponding to the latest update of the data in the archive. Clients can use this code in requests by specifying the https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/If-None-Match[If-None-Match header]. If there have been changes in the data, the endpoint returns the updated media information together with a new `ETag` header. Otherwise, it returns a response without a body with response status 304 Not Modified. Updated `ETag` headers are set in the responses as well.
