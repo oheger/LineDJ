@@ -70,6 +70,11 @@
             tooltipres="act_statistics_tip" mnemonicres="act_statistics_mnemo"
             taskBean="statisticsTask"/>
 
+  <!-- The action for showing metadata validation failures reported by the server. -->
+  <a:action name="metadataValidationFailuresAction" textres="act_valfail_text"
+            tooltipres="act_valfail_tip" mnemonicres="act_valfail_mnemo"
+            taskBean="metadataValidationFailuresTask"/>
+
   <!-- The main menu -->
   <a:menubar name="mainMenu">
     <a:menu textres="menu_file_text" mnemonicres="menu_file_mnemo">
@@ -86,6 +91,7 @@
     </a:menu>
     <a:menu textres="menu_statistics_text" mnemonicres="menu_statistics_mnemo">
       <a:menuitem actionName="serverStatisticsAction"/>
+      <a:menuitem actionName="metadataValidationFailuresAction"/>
     </a:menu>
   </a:menubar>
 
@@ -397,5 +403,18 @@
   <di:bean name="statisticsTask"
            beanClassName="net.sf.jguiraffe.gui.app.CommandActionTask">
     <di:setProperty property="commandBeanName" value="openStatisticsDialogCommand"/>
+  </di:bean>
+
+  <!-- Command and task for the metadata validation failures dialog. -->
+  <di:bean name="openMetadataValidationFailuresDialogCommand"
+           beanClassName="net.sf.jguiraffe.gui.app.OpenWindowCommand">
+    <di:constructor>
+      <di:param value="classpath:metadata-validation-failures.jelly"/>
+    </di:constructor>
+  </di:bean>
+
+  <di:bean name="metadataValidationFailuresTask"
+           beanClassName="net.sf.jguiraffe.gui.app.CommandActionTask">
+    <di:setProperty property="commandBeanName" value="openMetadataValidationFailuresDialogCommand"/>
   </di:bean>
 </j:jelly>

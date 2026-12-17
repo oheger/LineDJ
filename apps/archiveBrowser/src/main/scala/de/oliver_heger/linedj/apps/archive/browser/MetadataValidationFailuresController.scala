@@ -1,0 +1,224 @@
+/*
+ * Copyright 2015-2026 The Developers Team.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.oliver_heger.linedj.apps.archive.browser
+
+import de.oliver_heger.linedj.archive.server.model.ArchiveModel
+import de.oliver_heger.linedj.platform.archiveclient.ArchiveService
+import net.sf.jguiraffe.gui.app.ApplicationContext
+import net.sf.jguiraffe.gui.builder.components.model.{StaticTextHandler, TableHandler}
+import net.sf.jguiraffe.gui.builder.event.{FormActionEvent, FormActionListener}
+import net.sf.jguiraffe.gui.builder.utils.GUISynchronizer
+import net.sf.jguiraffe.gui.builder.window.{Window, WindowEvent, WindowListener, WindowUtils}
+import net.sf.jguiraffe.gui.forms.ComponentHandler
+import net.sf.jguiraffe.resources.Message
+import org.apache.logging.log4j.LogManager
+
+import scala.compiletime.uninitialized
+import scala.concurrent.ExecutionContext
+import scala.util.{Failure, Success}
+
+/**
+  * A data class to be used in the table model to display a single metadata
+  * validation failure.
+  *
+  * @param itemID   the ID of the affected item
+  * @param mediumID the ID of the medium containing the item
+  * @param name     the name of the affected item
+  * @param context  additional context information about the item
+  * @param error    the validation error
+  */
+private[browser] case class MetadataValidationFailureData(itemID: String,
+                                                          mediumID: String,
+                                                          name: String,
+                                                          context: String,
+                                                          error: String):
+  /**
+    * Returns the ID of the affected item.
+    *
+    * @return the item ID
+    */
+  def getItemID: String = itemID
+
+  /**
+    * Returns the ID of the medium containing the item.
+    *
+    * @return the medium ID
+    */
+  def getMediumID: String = mediumID
+
+  /**
+    * Returns the name of the affected item.
+    *
+    * @return the item name
+    */
+  def getName: String = name
+
+  /**
+    * Returns context information about the item.
+    *
+    * @return the context
+    */
+  def getContext: String = context
+
+  /**
+    * Returns the validation error.
+    *
+    * @return the error
+    */
+  def getError: String = error
+end MetadataValidationFailureData
+
+object MetadataValidationFailuresController:
+  /** The URL to query metadata validation failures from the archive server. */
+  private[browser] val ValidationFailuresUrl = "/api/archive/statistics/metadata-validation/files"
+
+  /** Resource ID for the message displayed while validation failures are loaded. */
+  private[browser] val ResLoading = "valfail_loading"
+
+  /** Resource ID for the message displayed if loading validation failures failed. */
+  private[browser] val ResError = "valfail_error"
+
+  /** Resource ID for the status message showing the number of failures. */
+  private[browser] val ResStatusCount = "valfail_status_count"
+
+  /** The logger. */
+  private val log = LogManager.getLogger(classOf[MetadataValidationFailuresController])
+end MetadataValidationFailuresController
+
+
+/**
+  * A controller class for the dialog that displays metadata validation failures
+  * reported by the connected archive server.
+  *
+  * The controller queries the validation failures when the dialog is opened and
+  * populates the table with the result. The query is performed asynchronously;
+  * the UI is updated in the UI thread.
+  *
+  * @param applicationContext the application context
+  * @param archiveService     the service to query the archive server
+  * @param executionContext   the execution context for asynchronous requests
+  * @param synchronizer       the object for synchronizing with the UI thread
+  * @param tableFailures      the table with the validation failures
+  * @param txtStatus          the text field for status messages
+  * @param btnClose           the close button
+  */
+class MetadataValidationFailuresController(applicationContext: ApplicationContext,
+                                           archiveService: ArchiveService,
+                                           executionContext: ExecutionContext,
+                                           synchronizer: GUISynchronizer,
+                                           tableFailures: TableHandler,
+                                           txtStatus: StaticTextHandler,
+                                           btnClose: ComponentHandler[?])
+  extends WindowListener, FormActionListener, ArchiveModel.ArchiveJsonSupport:
+
+  import MetadataValidationFailuresController.*
+
+  /** Provides an execution context in implicit scope. */
+  private given ExecutionContext = executionContext
+
+  /** The window managed by this controller. */
+  private var window: Window = uninitialized
+
+  /**
+    * A counter for requests. It is used to ignore responses of requests that
+    * have been superseded by a newer request or that arrive after the dialog
+    * has been closed.
+    */
+  private var requestCounter = 0
+
+  override def windowDeactivated(event: WindowEvent): Unit = ()
+
+  override def windowIconified(event: WindowEvent): Unit = ()
+
+  override def windowActivated(event: WindowEvent): Unit = ()
+
+  override def windowClosing(event: WindowEvent): Unit = ()
+
+  override def windowDeiconified(event: WindowEvent): Unit = ()
+
+  /**
+    * @inheritdoc This implementation invalidates pending requests, so that
+    *             their results are not applied to an already closed dialog.
+    */
+  override def windowClosed(event: WindowEvent): Unit =
+    requestCounter += 1
+
+  /**
+    * @inheritdoc This implementation loads the validation failures from the
+    *             archive server when the dialog is opened.
+    */
+  override def windowOpened(event: WindowEvent): Unit =
+    window = WindowUtils.windowFromEventEx(event)
+    loadFailures()
+
+  /**
+    * @inheritdoc This implementation handles the buttons of the dialog.
+    */
+  override def actionPerformed(event: FormActionEvent): Unit =
+    event.getHandler match
+      case `btnClose` =>
+        window.close(false)
+
+      case _ =>
+
+  /**
+    * Loads the validation failures from the archive server and updates the UI
+    * when the result is available.
+    */
+  private def loadFailures(): Unit =
+    requestCounter += 1
+    val currentRequest = requestCounter
+    showLoading()
+
+    val future = archiveService.queryData[List[ArchiveModel.MetadataValidationFailure]](ValidationFailuresUrl)
+    future.onComplete:
+      case Success(failures) =>
+        synchronizer.asyncInvoke: () =>
+          if currentRequest == requestCounter then
+            updateFailures(failures)
+
+      case Failure(exception) =>
+        log.error("Failed to load metadata validation failures from the archive server.", exception)
+        synchronizer.asyncInvoke: () =>
+          if currentRequest == requestCounter then
+            txtStatus.setText(applicationContext.getResourceText(ResError))
+
+  /**
+    * Populates the UI with the given validation failures.
+    *
+    * @param failures the failures to display
+    */
+  private def updateFailures(failures: List[ArchiveModel.MetadataValidationFailure]): Unit =
+    tableFailures.getModel.clear()
+    failures.foreach: failure =>
+      val data = MetadataValidationFailureData(
+        itemID = failure.itemID,
+        mediumID = failure.mediumID.checksum,
+        name = failure.name,
+        context = failure.context,
+        error = failure.error.toString
+      )
+      tableFailures.getModel.add(data)
+    tableFailures.tableDataChanged()
+    val countMessage = Message(null, ResStatusCount, Integer.valueOf(failures.size))
+    txtStatus.setText(applicationContext.getResourceText(countMessage))
+
+  /**
+    * Prepares the dialog for a request that is in progress.
+    */
+  private def showLoading(): Unit =
+    txtStatus.setText(applicationContext.getResourceText(ResLoading))
