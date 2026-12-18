@@ -31,7 +31,7 @@
     <di:constructor>
       <di:param refName="jguiraffe.applicationContext"/>
       <di:param refName="archiveService"/>
-      <di:param refName="LineDJ_ExecutionContext"/>
+      <di:param refName="jguiraffe.application"/>
       <di:param refName="jguiraffe.guiSynchronizer"/>
       <di:param refName="comp:tableFailures"/>
       <di:param refName="comp:txtStatus"/>
@@ -48,15 +48,13 @@
     <f:table name="tableFailures" model="failuresTableModel" multiSelection="false"
              scrollHeight="300">
       <f:borderconstr name="CENTER"/>
-      <f:column name="itemID" percentWidth="20" headerres="valfail_tcol_itemid"
+      <f:column name="name" percentWidth="30" headerres="valfail_tcol_name"
                 columnClass="String"/>
-      <f:column name="mediumID" percentWidth="20" headerres="valfail_tcol_mediumid"
+      <f:column name="mediumID" percentWidth="25" headerres="valfail_tcol_mediumid"
                 columnClass="String"/>
-      <f:column name="name" percentWidth="25" headerres="valfail_tcol_name"
+      <f:column name="context" percentWidth="25" headerres="valfail_tcol_context"
                 columnClass="String"/>
-      <f:column name="context" percentWidth="20" headerres="valfail_tcol_context"
-                columnClass="String"/>
-      <f:column name="error" percentWidth="15" headerres="valfail_tcol_error"
+      <f:column name="error" percentWidth="20" headerres="valfail_tcol_error"
                 columnClass="String"/>
     </f:table>
 

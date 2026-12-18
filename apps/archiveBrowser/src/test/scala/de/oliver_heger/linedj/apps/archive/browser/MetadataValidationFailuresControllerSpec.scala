@@ -17,6 +17,7 @@
 package de.oliver_heger.linedj.apps.archive.browser
 
 import de.oliver_heger.linedj.archive.server.model.ArchiveModel
+import de.oliver_heger.linedj.platform.app.{ClientApplication, ClientApplicationContext}
 import de.oliver_heger.linedj.platform.archiveclient.ArchiveService
 import de.oliver_heger.linedj.shared.archive.metadata.Checksums
 import net.sf.jguiraffe.gui.app.ApplicationContext
@@ -26,14 +27,23 @@ import net.sf.jguiraffe.gui.builder.utils.GUISynchronizer
 import net.sf.jguiraffe.gui.builder.window.{Window, WindowEvent}
 import net.sf.jguiraffe.gui.forms.ComponentHandler
 import net.sf.jguiraffe.resources.Message
-import org.mockito.ArgumentMatchers.{any, eq as argEq}
+import org.apache.pekko.actor.ActorSystem
+import org.apache.pekko.http.scaladsl.model.*
+import org.apache.pekko.stream.scaladsl.Source
+import org.apache.pekko.testkit.TestKit
+import org.apache.pekko.util.ByteString
+import org.mockito.ArgumentCaptor
+import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.*
-import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.BeforeAndAfterAll
+import org.scalatest.flatspec.AnyFlatSpecLike
 import org.scalatest.matchers.should.Matchers
 import org.scalatestplus.mockito.MockitoSugar
+import spray.json.*
 
 import java.util
-import scala.concurrent.{ExecutionContext, Future, Promise}
+import java.util.concurrent.{CountDownLatch, TimeUnit}
+import scala.concurrent.{Future, Promise}
 
 object MetadataValidationFailuresControllerSpec:
   /** The status text displayed while failures are loaded. */
@@ -45,95 +55,109 @@ object MetadataValidationFailuresControllerSpec:
   /** The status text pattern for the number of failures. */
   private val StatusCountPattern = "Number of validation failures: %d"
 
-  /** A test validation failure. */
-  private val Failure1 = ArchiveModel.MetadataValidationFailure(
-    itemID = "item-1",
-    mediumID = Checksums.MediumChecksum("medium-1"),
-    name = "Song 1",
-    context = "Album 1",
-    error = ArchiveModel.MetadataError.NoDuration
-  )
+  /** The number of synthetic failures used in tests. */
+  private val FailureCount = 130
 
-  /** Another test validation failure. */
-  private val Failure2 = ArchiveModel.MetadataValidationFailure(
-    itemID = "item-2",
-    mediumID = Checksums.MediumChecksum("medium-2"),
-    name = "Song 2",
-    context = "Album 2",
-    error = ArchiveModel.MetadataError.NoArtist
-  )
+  /**
+    * Generates a synthetic validation failure whose properties are derived
+    * from the given index.
+    *
+    * @param idx the index of the failure
+    * @return the synthetic failure
+    */
+  private def failure(idx: Int): ArchiveModel.MetadataValidationFailure =
+    ArchiveModel.MetadataValidationFailure(
+      itemID = s"item-$idx",
+      mediumID = Checksums.MediumChecksum(s"medium-$idx"),
+      name = s"Song $idx",
+      context = s"Album $idx",
+      error = ArchiveModel.MetadataError.values(idx % ArchiveModel.MetadataError.values.length)
+    )
 
   /** The list of test failures returned by the archive server. */
-  private val TestFailures = List(Failure1, Failure2)
+  private val TestFailures: List[ArchiveModel.MetadataValidationFailure] =
+    (1 to FailureCount).map(failure).toList
 end MetadataValidationFailuresControllerSpec
 
 /**
   * Test class for [[MetadataValidationFailuresController]].
   */
-class MetadataValidationFailuresControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar:
+class MetadataValidationFailuresControllerSpec(testSystem: ActorSystem) extends TestKit(testSystem), AnyFlatSpecLike,
+  Matchers, MockitoSugar, BeforeAndAfterAll:
+
+  def this() = this(ActorSystem("MetadataValidationFailuresControllerSpec"))
+
+  override protected def afterAll(): Unit =
+    TestKit.shutdownActorSystem(system)
+    super.afterAll()
 
   import MetadataValidationFailuresControllerSpec.*
 
   "A MetadataValidationFailuresController" should "query failures and show a loading status when opened" in :
     val helper = new MetadataValidationFailuresControllerTestHelper
-    helper.expectFailures(Promise[List[ArchiveModel.MetadataValidationFailure]]().future)
 
-    helper.openWindow()
+    helper.expectFailures(Promise[HttpResponse]().future)
+      .openWindow()
+      .verifyRequest()
+      .verifyStatus(LoadingStatus)
 
-    verify(helper.archiveService)
-      .queryData(argEq(MetadataValidationFailuresController.ValidationFailuresUrl))(using any())
-    helper.verifyStatus(LoadingStatus)
     helper.failuresModel.isEmpty shouldBe true
 
   it should "display validation failures and the failure count" in :
     val helper = new MetadataValidationFailuresControllerTestHelper
-    helper.expectFailures(Future.successful(TestFailures))
 
-    helper.openWindow()
+    helper.expectFailures(Future.successful(helper.createResponse(TestFailures)))
+      .openWindow()
+      .awaitLoadingComplete()
+      .verifyTableRows()
+      .verifyStatus("Number of validation failures: 64")
+      .verifyStatus("Number of validation failures: 128")
+      .verifyStatus(s"Number of validation failures: $FailureCount")
 
-    helper.verifyTableRows()
-      .verifyStatus("Number of validation failures: 2")
-
-  it should "show an error status if failures cannot be loaded" in :
+  it should "show an error status if the request fails" in :
     val helper = new MetadataValidationFailuresControllerTestHelper
+
     helper.expectFailures(Future.failed(new RuntimeException("test exception")))
+      .openWindow()
+      .awaitLoadingComplete()
+      .verifyStatus(ErrorStatus)
 
-    helper.openWindow()
-
-    helper.verifyStatus(ErrorStatus)
     helper.failuresModel.isEmpty shouldBe true
 
   it should "close the dialog when the close button is clicked" in :
     val helper = new MetadataValidationFailuresControllerTestHelper
-    helper.expectFailures(Future.successful(TestFailures))
 
-    helper.openWindow()
+    helper.expectFailures(Future.successful(helper.createResponse(TestFailures)))
+      .openWindow()
       .clickClose()
 
     verify(helper.window).close(false)
 
   it should "ignore a response that arrives after the dialog was closed" in :
-    val failuresPromise = Promise[List[ArchiveModel.MetadataValidationFailure]]()
+    val responsePromise = Promise[HttpResponse]()
     val helper = new MetadataValidationFailuresControllerTestHelper
-    helper.expectFailures(failuresPromise.future)
+    helper.expectFailures(responsePromise.future)
 
     helper.openWindow()
       .notifyWindowClosed()
-    failuresPromise.success(TestFailures)
+    responsePromise.success(helper.createResponse(TestFailures))
 
+    helper.verifyLoadingNotCompleted()
     helper.failuresModel.isEmpty shouldBe true
-    verify(helper.txtStatus, never()).setText("Number of validation failures: 2")
 
   /**
     * A test helper class managing a controller to be tested and its
     * dependencies.
     */
-  private class MetadataValidationFailuresControllerTestHelper:
+  private class MetadataValidationFailuresControllerTestHelper extends ArchiveModel.ArchiveJsonSupport:
+    /** A latch to be triggered when the data has been loaded. */
+    private val latchLoadingComplete = new CountDownLatch(1)
+
     /** The application context. */
     private val applicationContext = createApplicationContext()
 
     /** A mock for the archive service. */
-    val archiveService: ArchiveService = mock[ArchiveService]
+    private val archiveService: ArchiveService = mock[ArchiveService]
 
     /** The model of the failures table. */
     val failuresModel: util.ArrayList[AnyRef] = new util.ArrayList[AnyRef]
@@ -142,7 +166,7 @@ class MetadataValidationFailuresControllerSpec extends AnyFlatSpec, Matchers, Mo
     private val tableFailures = createTableHandler()
 
     /** The text field for status messages. */
-    val txtStatus: StaticTextHandler = mock[StaticTextHandler]
+    private val txtStatus: StaticTextHandler = mock[StaticTextHandler]
 
     /** The close button. */
     private val btnClose: ComponentHandler[Boolean] = mock[ComponentHandler[Boolean]]
@@ -154,7 +178,7 @@ class MetadataValidationFailuresControllerSpec extends AnyFlatSpec, Matchers, Mo
     private lazy val controller = new MetadataValidationFailuresController(
       applicationContext,
       archiveService,
-      ExecutionContext.parasitic,
+      createApplication(),
       new TestGuiSynchronizer,
       tableFailures,
       txtStatus,
@@ -168,11 +192,20 @@ class MetadataValidationFailuresControllerSpec extends AnyFlatSpec, Matchers, Mo
       * @param result the result of the request
       * @return this test helper
       */
-    def expectFailures(result: Future[List[ArchiveModel.MetadataValidationFailure]]):
-    MetadataValidationFailuresControllerTestHelper =
-      doReturn(result)
-        .when(archiveService).queryData(argEq(MetadataValidationFailuresController.ValidationFailuresUrl))(using any())
+    def expectFailures(result: Future[HttpResponse]): MetadataValidationFailuresControllerTestHelper =
+      when(archiveService.sendRequest(any[HttpRequest]())).thenReturn(result)
       this
+
+    /**
+      * Creates an HTTP response with a JSON entity containing the given
+      * failures.
+      *
+      * @param failures the failures to include in the response
+      * @return the HTTP response
+      */
+    def createResponse(failures: List[ArchiveModel.MetadataValidationFailure]): HttpResponse =
+      val json = failures.map(_.toJson.compactPrint).mkString("[", ",", "]")
+      HttpResponse(entity = HttpEntity(ContentTypes.`application/json`, Source.single(ByteString(json))))
 
     /**
       * Simulates opening the dialog.
@@ -181,6 +214,15 @@ class MetadataValidationFailuresControllerSpec extends AnyFlatSpec, Matchers, Mo
       */
     def openWindow(): MetadataValidationFailuresControllerTestHelper =
       controller.windowOpened(windowEvent())
+      this
+
+    /**
+      * Waits until all data has been loaded from the server.
+      *
+      * @return this test helper
+      */
+    def awaitLoadingComplete(): MetadataValidationFailuresControllerTestHelper =
+      latchLoadingComplete.await(3, TimeUnit.SECONDS) shouldBe true
       this
 
     /**
@@ -201,13 +243,22 @@ class MetadataValidationFailuresControllerSpec extends AnyFlatSpec, Matchers, Mo
       simulateButtonClick(btnClose)
 
     /**
+      * Verifies that the expected request was sent to the archive service.
+      */
+    def verifyRequest(): MetadataValidationFailuresControllerTestHelper =
+      val captor = ArgumentCaptor.forClass(classOf[HttpRequest])
+      verify(archiveService).sendRequest(captor.capture())
+      captor.getValue.uri should be(Uri(MetadataValidationFailuresController.ValidationFailuresUrl))
+      this
+
+    /**
       * Checks whether the status field displays the given text.
       *
       * @param text the expected status text
       * @return this test helper
       */
     def verifyStatus(text: String): MetadataValidationFailuresControllerTestHelper =
-      verify(txtStatus).setText(text)
+      verify(txtStatus, atLeastOnce()).setText(text)
       this
 
     /**
@@ -216,20 +267,36 @@ class MetadataValidationFailuresControllerSpec extends AnyFlatSpec, Matchers, Mo
       * @return this test helper
       */
     def verifyTableRows(): MetadataValidationFailuresControllerTestHelper =
-      failuresModel.size() should be(2)
-      val row1 = failuresModel.get(0).asInstanceOf[MetadataValidationFailureData]
-      row1.getItemID should be("item-1")
-      row1.getMediumID should be("medium-1")
-      row1.getName should be("Song 1")
-      row1.getContext should be("Album 1")
-      row1.getError should be("NoDuration")
-      val row2 = failuresModel.get(1).asInstanceOf[MetadataValidationFailureData]
-      row2.getItemID should be("item-2")
-      row2.getMediumID should be("medium-2")
-      row2.getName should be("Song 2")
-      row2.getContext should be("Album 2")
-      row2.getError should be("NoArtist")
+      failuresModel.size() should be(FailureCount)
+      (1 to FailureCount).foreach: idx =>
+        val row = failuresModel.get(idx - 1).asInstanceOf[MetadataValidationFailureData]
+        row.getName should be(s"Song $idx")
+        row.getMediumID should be(s"medium-$idx")
+        row.getContext should be(s"Album $idx")
+        row.getError should be(ArchiveModel.MetadataError.values(idx % ArchiveModel.MetadataError.values.length)
+          .toString)
       this
+
+    /**
+      * Verifies that no loading completed status is displayed.
+      *
+      * @return this test helper
+      */
+    def verifyLoadingNotCompleted(): MetadataValidationFailuresControllerTestHelper =
+      latchLoadingComplete.await(200, TimeUnit.MILLISECONDS) shouldBe false
+      this
+
+    /**
+      * Creates a mock application providing access to the actor system.
+      *
+      * @return the mock application
+      */
+    private def createApplication(): ClientApplication =
+      val app = mock[ClientApplication]
+      val context = mock[ClientApplicationContext]
+      when(app.clientApplicationContext).thenReturn(context)
+      when(context.actorSystem).thenReturn(system)
+      app
 
     /**
       * Creates a mock for the application context and prepares the resource
@@ -240,13 +307,16 @@ class MetadataValidationFailuresControllerSpec extends AnyFlatSpec, Matchers, Mo
     private def createApplicationContext(): ApplicationContext =
       val context = mock[ApplicationContext]
       when(context.getResourceText(MetadataValidationFailuresController.ResLoading)).thenReturn(LoadingStatus)
-      when(context.getResourceText(MetadataValidationFailuresController.ResError)).thenReturn(ErrorStatus)
-      when(context.getResourceText(any(classOf[Message])))
-        .thenAnswer: invocation =>
-          val message = invocation.getArgument[Message](0)
-          message.getResourceKey should be(MetadataValidationFailuresController.ResStatusCount)
-          message.getResourceGroup should be(null)
-          StatusCountPattern.format(message.getParameters.head)
+      when(context.getResourceText(MetadataValidationFailuresController.ResError)).thenAnswer: _ =>
+        latchLoadingComplete.countDown()
+        ErrorStatus
+      when(context.getResourceText(any[Message]())).thenAnswer: invocation =>
+        val message = invocation.getArgument[Message](0)
+        message.getResourceGroup should be(null)
+        message.getResourceKey should be(MetadataValidationFailuresController.ResStatusCount)
+        val count = message.getParameters.head.asInstanceOf[java.lang.Integer]
+        if count.intValue() == FailureCount then latchLoadingComplete.countDown()
+        StatusCountPattern.format(count)
       context
 
     /**
