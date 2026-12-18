@@ -64,3 +64,15 @@ class BrowserAppSpec extends AnyFlatSpec, Matchers, MockitoSugar, ApplicationTes
     val selectionChangeListener = queryBean[MessageBusListener](beanContext, "mediaSelectionChangeListener")
 
     busReg.listeners should contain only(albumSongsLoader, artistSongsLoader, controller, selectionChangeListener)
+
+  it should "define a bean to open the dialog with media file validation failures" in:
+    val app = new BrowserApp with ApplicationSyncStartup with AppWithTestPlatform
+
+    app.initArchiveService(mock)
+    activateApp(app)
+
+    val openCommand = queryBean[OpenValidationDialogCommand](
+      app.getMainWindowBeanContext,
+      "openFileMetadataValidationFailuresDialogCommand"
+    )
+    openCommand.endpoint should be("/api/archive/statistics/metadata-validation/files")

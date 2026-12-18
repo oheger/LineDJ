@@ -27,6 +27,7 @@ import org.apache.logging.log4j.LogManager
 import org.apache.pekko.actor.Actor.Receive
 
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicReference
 import scala.annotation.tailrec
 import scala.concurrent.ExecutionContext
 import scala.util.{Failure, Success}
@@ -140,6 +141,7 @@ end Controller
   *
   * @param songsLoader       the loader and cache for the songs of albums
   * @param artistSongsLoader the loader and cache for the songs of artists
+  * @param refMedia          a reference to store the current media
   * @param comboMedia        the combobox to select a medium
   * @param treeArtists       the handler for the tree with artist info
   * @param tabArtistSongs    the table for the songs in the artist view
@@ -148,6 +150,7 @@ end Controller
   */
 class Controller(songsLoader: SongsLoader,
                  artistSongsLoader: SongsLoader,
+                 refMedia: AtomicReference[ArchiveModel.MediaOverview],
                  comboMedia: ListComponentHandler,
                  treeArtists: TreeHandler,
                  tabArtistSongs: TableHandler,
@@ -182,6 +185,7 @@ class Controller(songsLoader: SongsLoader,
 
   override def archiveStateChanged(state: ArchiveModel.MediaOverview): Unit =
     messageBus.publish(MediaChanged(state))
+    refMedia.set(state)
 
   override def receive: Receive =
     case MediaChanged(media) =>

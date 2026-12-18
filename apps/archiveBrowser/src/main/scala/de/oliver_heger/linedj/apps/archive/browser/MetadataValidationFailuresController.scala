@@ -20,6 +20,7 @@ import de.oliver_heger.linedj.archive.server.model.ArchiveModel
 import de.oliver_heger.linedj.io.parser.JsonStreamParser
 import de.oliver_heger.linedj.platform.app.ClientApplication
 import de.oliver_heger.linedj.platform.archiveclient.ArchiveService
+import de.oliver_heger.linedj.shared.archive.metadata.Checksums
 import net.sf.jguiraffe.gui.app.ApplicationContext
 import net.sf.jguiraffe.gui.builder.components.model.{StaticTextHandler, TableHandler}
 import net.sf.jguiraffe.gui.builder.event.{FormActionEvent, FormActionListener}
@@ -78,9 +79,6 @@ private[browser] case class MetadataValidationFailureData(name: String,
 end MetadataValidationFailureData
 
 object MetadataValidationFailuresController:
-  /** The URL to query metadata validation failures from the archive server. */
-  private[browser] val ValidationFailuresUrl = "/api/archive/statistics/metadata-validation/files"
-
   /** Resource ID for the message displayed while validation failures are loaded. */
   private[browser] val ResLoading = "valfail_loading"
 
@@ -114,6 +112,9 @@ end MetadataValidationFailuresController
   * @param archiveService     the service to query the archive server
   * @param app                the associated client application
   * @param synchronizer       the object for synchronizing with the UI thread
+  * @param mediaNameMapping   a mapping from media IDs to their names
+  * @param validationEndpoint the URL to the endpoint for loading data
+  * @param dialogTitle        the title of the dialog
   * @param tableFailures      the table with the validation failures
   * @param txtStatus          the text field for status messages
   * @param btnClose           the close button
@@ -122,6 +123,9 @@ class MetadataValidationFailuresController(applicationContext: ApplicationContex
                                            archiveService: ArchiveService,
                                            app: ClientApplication,
                                            synchronizer: GUISynchronizer,
+                                           mediaNameMapping: Map[Checksums.MediumChecksum, String],
+                                           validationEndpoint: String,
+                                           dialogTitle: String,
                                            tableFailures: TableHandler,
                                            txtStatus: StaticTextHandler,
                                            btnClose: ComponentHandler[?])
@@ -168,6 +172,7 @@ class MetadataValidationFailuresController(applicationContext: ApplicationContex
     */
   override def windowOpened(event: WindowEvent): Unit =
     window = WindowUtils.windowFromEventEx(event)
+    window.setTitle(dialogTitle)
     loadFailures()
 
   /**
@@ -192,7 +197,7 @@ class MetadataValidationFailuresController(applicationContext: ApplicationContex
     tableFailures.getModel.clear()
     tableFailures.tableDataChanged()
 
-    val future = archiveService.sendRequest(HttpRequest(uri = ValidationFailuresUrl))
+    val future = archiveService.sendRequest(HttpRequest(uri = validationEndpoint))
     future.onComplete:
       case Success(response) =>
         val done = JsonStreamParser.parseStream[ArchiveModel.MetadataValidationFailure, Any](response.entity.dataBytes)
@@ -205,6 +210,7 @@ class MetadataValidationFailuresController(applicationContext: ApplicationContex
           case Success(_) =>
             synchronizer.asyncInvoke: () =>
               if currentRequest == requestCounter then
+                sortFailures()
                 updateStatusCount()
 
           case Failure(exception) =>
@@ -229,7 +235,7 @@ class MetadataValidationFailuresController(applicationContext: ApplicationContex
     failures.foreach: failure =>
       val data = MetadataValidationFailureData(
         name = failure.name,
-        mediumID = failure.mediumID.checksum,
+        mediumID = mediaNameMapping.getOrElse(failure.mediumID, failure.mediumID.checksum),
         context = failure.context,
         error = failure.error.toString
       )
@@ -243,6 +249,20 @@ class MetadataValidationFailuresController(applicationContext: ApplicationContex
   private def updateStatusCount(): Unit =
     val message = Message(null, ResStatusCount, tableFailures.getModel.size())
     txtStatus.setText(applicationContext.getResourceText(message))
+
+  /**
+    * Sorts the table rows by medium title, then context, then name.
+    * This is invoked after all failures have been loaded so that the
+    * final order is deterministic.
+    */
+  private def sortFailures(): Unit =
+    val model = tableFailures.getModel
+    val rows = (0 until model.size()).map(model.get(_).asInstanceOf[MetadataValidationFailureData]).toList
+    val sorted = rows.sortBy: row =>
+      (row.getMediumID, row.getContext, row.getName)
+    model.clear()
+    sorted.foreach(model.add)
+    tableFailures.tableDataChanged()
 
   /**
     * Prepares the dialog for a request that is in progress.

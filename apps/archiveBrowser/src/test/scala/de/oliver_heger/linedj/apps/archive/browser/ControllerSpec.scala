@@ -35,6 +35,7 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatestplus.mockito.MockitoSugar
 
 import java.util
+import java.util.concurrent.atomic.AtomicReference
 import scala.collection.mutable.ListBuffer
 import scala.concurrent.{ExecutionContext, Future}
 
@@ -1249,6 +1250,12 @@ class ControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar:
     /** A mock for the archive service. */
     private val archiveService = mock[ArchiveService]
 
+    /**
+      * The reference used by the controller to store the current list of
+      * known media.
+      */
+    private val refMedia = new AtomicReference[ArchiveModel.MediaOverview]
+
     /** Stub for the list handler for the combo with media. */
     private val comboMedia = new ListComponentHandlerStub
 
@@ -1338,6 +1345,7 @@ class ControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar:
     def testArchiveChangeListener(): Unit =
       controller.archiveStateChanged(TestMediaData)
       messageBus.expectMessageType[Controller.MediaChanged] should be(Controller.MediaChanged(TestMediaData))
+      refMedia.get() should be(TestMediaData)
 
     /**
       * Passes the given media data to the test controller.
@@ -1678,6 +1686,7 @@ class ControllerSpec extends AnyFlatSpec, Matchers, MockitoSugar:
       val c = new Controller(
         songsLoader,
         artistSongsLoader,
+        refMedia,
         comboMedia,
         artistTreeHandler,
         artistTableHandler,

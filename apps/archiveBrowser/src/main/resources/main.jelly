@@ -120,6 +120,9 @@
   <di:bean name="mediaComboModel"
            beanClassName="de.oliver_heger.linedj.apps.archive.browser.EmptyMediumListModel"/>
 
+  <!-- A reference to hold the current set of known media. -->
+  <di:bean name="refCurrentMedia" beanClassName="java.util.concurrent.atomic.AtomicReference" />
+
   <!-- Message bus registration -->
   <di:bean name="LineDJ_messageBusRegistration"
            beanClassName="de.oliver_heger.linedj.platform.bus.MessageBusRegistration">
@@ -302,6 +305,7 @@
       <di:constructor>
         <di:param refName="albumSongsLoader"/>
         <di:param refName="artistSongsLoader"/>
+        <di:param refName="refCurrentMedia"/>
         <di:param refName="comp:comboMedia"/>
         <di:param refName="comp:treeArtists"/>
         <di:param refName="comp:tableArtistSongs"/>
@@ -406,15 +410,26 @@
   </di:bean>
 
   <!-- Command and task for the metadata validation failures dialog. -->
-  <di:bean name="openMetadataValidationFailuresDialogCommand"
-           beanClassName="net.sf.jguiraffe.gui.app.OpenWindowCommand">
+  <di:bean name="openFileMetadataValidationFailuresDialogCommand"
+           beanClassName="de.oliver_heger.linedj.apps.archive.browser.OpenValidationDialogCommand">
     <di:constructor>
       <di:param value="classpath:metadata-validation-failures.jelly"/>
+      <di:param value="/api/archive/statistics/metadata-validation/files" />
+      <di:param refName="refCurrentMedia" />
+      <di:param>
+        <f:localized resid="valfail_files_title" />
+      </di:param>
+      <di:param>
+        <f:localized resid="valfail_tcol_file" />
+      </di:param>
+      <di:param>
+        <f:localized resid="valfail_tcol_album" />
+      </di:param>
     </di:constructor>
   </di:bean>
 
   <di:bean name="metadataValidationFailuresTask"
            beanClassName="net.sf.jguiraffe.gui.app.CommandActionTask">
-    <di:setProperty property="commandBeanName" value="openMetadataValidationFailuresDialogCommand"/>
+    <di:setProperty property="commandBeanName" value="openFileMetadataValidationFailuresDialogCommand"/>
   </di:bean>
 </j:jelly>

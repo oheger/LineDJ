@@ -33,6 +33,9 @@
       <di:param refName="archiveService"/>
       <di:param refName="jguiraffe.application"/>
       <di:param refName="jguiraffe.guiSynchronizer"/>
+      <di:param refName="validation.mediaNames"/>
+      <di:param refName="validation.endpoint"/>
+      <di:param refName="validation.dialogTitle"/>
       <di:param refName="comp:tableFailures"/>
       <di:param refName="comp:txtStatus"/>
       <di:param refName="comp:btnClose"/>
@@ -40,19 +43,19 @@
   </di:bean>
 
   <!-- Dialog window -->
-  <w:dialog titleres="valfail_title" center="true">
+  <w:dialog title="" center="true">
     <f:borderlayout leftMargin="4dlu" topMargin="4dlu" rightMargin="4dlu" bottomMargin="4dlu"
                     northGap="5dlu" southGap="5dlu"/>
 
     <!-- The table with validation failures. -->
     <f:table name="tableFailures" model="failuresTableModel" multiSelection="false"
-             scrollHeight="300">
+             scrollHeight="300" scrollWidth="800">
       <f:borderconstr name="CENTER"/>
-      <f:column name="name" percentWidth="30" headerres="valfail_tcol_name"
+      <f:column name="name" percentWidth="30" header="${validation.entityType}"
                 columnClass="String"/>
-      <f:column name="mediumID" percentWidth="25" headerres="valfail_tcol_mediumid"
+      <f:column name="mediumID" percentWidth="25" headerres="valfail_tcol_medium"
                 columnClass="String"/>
-      <f:column name="context" percentWidth="25" headerres="valfail_tcol_context"
+      <f:column name="context" percentWidth="25" header="${validation.contextType}"
                 columnClass="String"/>
       <f:column name="error" percentWidth="20" headerres="valfail_tcol_error"
                 columnClass="String"/>

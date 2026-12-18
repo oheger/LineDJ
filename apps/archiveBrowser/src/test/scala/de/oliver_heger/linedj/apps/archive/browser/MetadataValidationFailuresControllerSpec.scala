@@ -55,8 +55,30 @@ object MetadataValidationFailuresControllerSpec:
   /** The status text pattern for the number of failures. */
   private val StatusCountPattern = "Number of validation failures: %d"
 
+  /** The endpoint URL passed to the test controller. */
+  private val EndpointURL = "/api/archive/test-validation-endpoint"
+
+  /** The title to be used for the dialog. */
+  private val DialogTitle = "Validation test dialog"
+
   /** The number of synthetic failures used in tests. */
   private val FailureCount = 130
+
+  /**
+    * Generates the ID of a test medium based on an index.
+    *
+    * @param idx the index
+    * @return the ID of this test medium
+    */
+  private def testMediumID(idx: Int): Checksums.MediumChecksum = Checksums.MediumChecksum(s"medium-$idx")
+
+  /**
+    * Generates the title of a test medium based on the given index.
+    *
+    * @param idx the index
+    * @return the title of the test medium with this index
+    */
+  private def testMediumTitle(idx: Int): String = s"Test medium $idx"
 
   /**
     * Generates a synthetic validation failure whose properties are derived
@@ -68,7 +90,7 @@ object MetadataValidationFailuresControllerSpec:
   private def failure(idx: Int): ArchiveModel.MetadataValidationFailure =
     ArchiveModel.MetadataValidationFailure(
       itemID = s"item-$idx",
-      mediumID = Checksums.MediumChecksum(s"medium-$idx"),
+      mediumID = testMediumID(idx),
       name = s"Song $idx",
       context = s"Album $idx",
       error = ArchiveModel.MetadataError.values(idx % ArchiveModel.MetadataError.values.length)
@@ -77,6 +99,13 @@ object MetadataValidationFailuresControllerSpec:
   /** The list of test failures returned by the archive server. */
   private val TestFailures: List[ArchiveModel.MetadataValidationFailure] =
     (1 to FailureCount).map(failure).toList
+
+  /**
+    * A mapping from medium IDs to medium titles which is only defined for half
+    * of the test media.
+    */
+  private val TestMediaMapping = (1 to FailureCount).filter(_ % 2 == 0)
+    .map(idx => testMediumID(idx) -> testMediumTitle(idx)).toMap
 end MetadataValidationFailuresControllerSpec
 
 /**
@@ -123,6 +152,14 @@ class MetadataValidationFailuresControllerSpec(testSystem: ActorSystem) extends 
       .verifyStatus(ErrorStatus)
 
     helper.failuresModel.isEmpty shouldBe true
+
+  it should "set the title of the dialog window" in :
+    val helper = new MetadataValidationFailuresControllerTestHelper
+
+    helper.expectFailures(Promise[HttpResponse]().future)
+      .openWindow()
+
+    verify(helper.window).setTitle(DialogTitle)
 
   it should "close the dialog when the close button is clicked" in :
     val helper = new MetadataValidationFailuresControllerTestHelper
@@ -180,6 +217,9 @@ class MetadataValidationFailuresControllerSpec(testSystem: ActorSystem) extends 
       archiveService,
       createApplication(),
       new TestGuiSynchronizer,
+      TestMediaMapping,
+      EndpointURL,
+      DialogTitle,
       tableFailures,
       txtStatus,
       btnClose
@@ -248,7 +288,7 @@ class MetadataValidationFailuresControllerSpec(testSystem: ActorSystem) extends 
     def verifyRequest(): MetadataValidationFailuresControllerTestHelper =
       val captor = ArgumentCaptor.forClass(classOf[HttpRequest])
       verify(archiveService).sendRequest(captor.capture())
-      captor.getValue.uri should be(Uri(MetadataValidationFailuresController.ValidationFailuresUrl))
+      captor.getValue.uri should be(Uri(EndpointURL))
       this
 
     /**
@@ -262,19 +302,25 @@ class MetadataValidationFailuresControllerSpec(testSystem: ActorSystem) extends 
       this
 
     /**
-      * Checks whether the table contains the expected validation failures.
+      * Checks whether the table contains the expected validation failures in
+      * sorted order (by medium title, then context, then name).
       *
       * @return this test helper
       */
     def verifyTableRows(): MetadataValidationFailuresControllerTestHelper =
-      failuresModel.size() should be(FailureCount)
-      (1 to FailureCount).foreach: idx =>
-        val row = failuresModel.get(idx - 1).asInstanceOf[MetadataValidationFailureData]
-        row.getName should be(s"Song $idx")
-        row.getMediumID should be(s"medium-$idx")
-        row.getContext should be(s"Album $idx")
-        row.getError should be(ArchiveModel.MetadataError.values(idx % ArchiveModel.MetadataError.values.length)
-          .toString)
+      val expected = TestFailures.map: failure =>
+        MetadataValidationFailureData(
+          name = failure.name,
+          mediumID = TestMediaMapping.getOrElse(failure.mediumID, failure.mediumID.checksum),
+          context = failure.context,
+          error = failure.error.toString
+        )
+      .sortBy(row => (row.getMediumID, row.getContext, row.getName))
+
+      failuresModel.size() should be(expected.size)
+      expected.zipWithIndex.foreach: (exp, idx) =>
+        val row = failuresModel.get(idx).asInstanceOf[MetadataValidationFailureData]
+        row should be(exp)
       this
 
     /**
@@ -315,9 +361,22 @@ class MetadataValidationFailuresControllerSpec(testSystem: ActorSystem) extends 
         message.getResourceGroup should be(null)
         message.getResourceKey should be(MetadataValidationFailuresController.ResStatusCount)
         val count = message.getParameters.head.asInstanceOf[java.lang.Integer]
-        if count.intValue() == FailureCount then latchLoadingComplete.countDown()
+        if count.intValue() == FailureCount && isSortedByMediumContextName then
+          latchLoadingComplete.countDown()
         StatusCountPattern.format(count)
       context
+
+    /**
+      * Checks whether the current table model is sorted by medium, context,
+      * and name.
+      *
+      * @return **true** if the model is sorted; **false** otherwise
+      */
+    private def isSortedByMediumContextName: Boolean =
+      val rows = (0 until failuresModel.size()).map: idx =>
+        val row = failuresModel.get(idx).asInstanceOf[MetadataValidationFailureData]
+        (row.getMediumID, row.getContext, row.getName)
+      rows == rows.sorted
 
     /**
       * Creates a mock for the handler of the failures table.
