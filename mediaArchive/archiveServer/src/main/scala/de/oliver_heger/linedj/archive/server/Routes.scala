@@ -21,7 +21,7 @@ import de.oliver_heger.linedj.archive.server.model.ArchiveModel
 import de.oliver_heger.linedj.extract.id3.stream.ID3SkipStage
 import de.oliver_heger.linedj.io.stream.{DropBytesStage, ListSeparatorStage}
 import de.oliver_heger.linedj.shared.archive.metadata.{Checksums, MediaMetadata}
-import org.apache.pekko.actor as classics
+import org.apache.pekko.{NotUsed, actor as classics}
 import org.apache.pekko.actor.typed.scaladsl.AskPattern.Askable
 import org.apache.pekko.actor.typed.scaladsl.adapter.*
 import org.apache.pekko.actor.typed.{ActorRef, ActorSystem}
@@ -283,6 +283,28 @@ object Routes extends ArchiveModel.ArchiveJsonSupport:
         MediaFileResolver.toOptionalSource(resolver(fileID, downloadInfo)).map: optSource =>
           optSource.map(src => (downloadInfo, src))
 
+    /**
+      * Returns a [[Route]] for metadata validation based on the given
+      * validation function. Constructs a [[Source]] to iterate over all known
+      * albums and their songs. This source is then mapped to a validation
+      * source using the provided function.
+      *
+      * @param valid the function to generate the validation source
+      * @return the validation route
+      */
+    def validationRoute(valid: Source[ArchiveCommands.MediaFileIterationItem, NotUsed] =>
+      Source[ArchiveModel.MetadataValidationFailure, NotUsed]): Route =
+      val futSource = contentActor.ask[ArchiveCommands.MediaFilesSource]: ref =>
+        ArchiveCommands.ReadArchiveContentCommand.GetMediaFilesSource(ref)
+      .map: source =>
+        val validationSource = valid(source.source)
+        validationSource.via(ListSeparatorStage.jsonStage[ArchiveModel.MetadataValidationFailure])
+      onSuccess(futSource): source =>
+        val response = HttpResponse(
+          entity = HttpEntity(ContentTypes.`application/json`, source)
+        )
+        complete(response)
+
     /** The route to query statistics information. */
     val statisticsRoute = concat(
       pathEnd:
@@ -292,18 +314,14 @@ object Routes extends ArchiveModel.ArchiveJsonSupport:
           onSuccess(futStatistics): statistics =>
             complete(statistics),
       pathPrefix("metadata-validation"):
-        path("files"):
-          get:
-            val futSource = contentActor.ask[ArchiveCommands.MediaFilesSource]: ref =>
-              ArchiveCommands.ReadArchiveContentCommand.GetMediaFilesSource(ref)
-            .map: source =>
-              val validationSource = MetadataValidator.validateMediaFiles(source.source)
-              validationSource.via(ListSeparatorStage.jsonStage[ArchiveModel.MetadataValidationFailure])
-            onSuccess(futSource): source =>
-              val response = HttpResponse(
-                entity = HttpEntity(ContentTypes.`application/json`, source)
-              )
-              complete(response)
+        concat(
+          path("files"):
+            get:
+              validationRoute(MetadataValidator.validateMediaFiles),
+          path("albums"):
+            get:
+              validationRoute(MetadataValidator.validateAlbums)
+        )
     )
 
     val baseRoute = concat(

@@ -109,6 +109,24 @@ object RoutesSpec:
     )
 
   /**
+    * Generates a given number of test songs for an album which consistent
+    * metadata.
+    *
+    * @param album  the owning album
+    * @param artist the artist to be set for the songs
+    * @param count  the number of songs to generate
+    * @return a list with the generated test songs
+    */
+  private def createSongsForAlbum(album: ArchiveModel.AlbumInfo, artist: String, count: Int): List[MediaMetadata] =
+    (1 to count).map(createMetadata).map: meta =>
+      meta.copy(
+        artist = Some(artist),
+        album = Some(album.albumName),
+        inceptionYear = Some(1985)
+      )
+    .toList
+
+  /**
     * Returns a test [[ArchiveModel.AlbumInfo]] object based on the given
     * index.
     *
@@ -750,6 +768,51 @@ class RoutesSpec extends AnyFlatSpec with BeforeAndAfterAll with BeforeAndAfterE
 
     val contentActor = testKit.spawn(contentBehavior)
     Get(s"/api/archive/statistics/metadata-validation/files") ~> testRoute(contentActor) ~> check:
+      status should be(StatusCodes.OK)
+      val failures = responseAs[List[ArchiveModel.MetadataValidationFailure]]
+      failures should contain theSameElementsAs expectedValidationFailures
+
+  it should "define a route for validation of metadata for albums" in :
+    val album1 = createAlbumInfo(1)
+    val album2 = createAlbumInfo(2)
+    val album3 = createAlbumInfo(3)
+    val album1Songs = createSongsForAlbum(album1, "Artist1", 8)
+      .appended(createMetadata(9).copy(album = Some(album1.albumName), artist = Some("Artist1")))
+    val album2Songs = createSongsForAlbum(album2, "Artist2", 10).drop(1)
+    val iterationData = List(
+      ArchiveCommands.MediaFileIterationItem(TestMediumID, album1, album1Songs),
+      ArchiveCommands.MediaFileIterationItem(TestMediumID, album2, album2Songs),
+      ArchiveCommands.MediaFileIterationItem(
+        Checksums.MediumChecksum("other-medium"),
+        album3,
+        createSongsForAlbum(album3, "Artist3", 7)
+      )
+    )
+    val expectedValidationFailures = List(
+      ArchiveModel.MetadataValidationFailure(
+        itemID = album1.id,
+        mediumID = TestMediumID,
+        name = album1.albumName,
+        context = "Artist1",
+        error = ArchiveModel.MetadataError.InconsistentInceptionYear
+      ),
+      ArchiveModel.MetadataValidationFailure(
+        itemID = album2.id,
+        mediumID = TestMediumID,
+        name = album2.albumName,
+        context = "Artist2",
+        error = ArchiveModel.MetadataError.MinimumTrackNumberNotOne
+      )
+    )
+
+    val contentBehavior = Behaviors.receiveMessagePartial[ArchiveContentActor.ArchiveContentCommand]:
+      case ArchiveCommands.ReadArchiveContentCommand.GetMediaFilesSource(replyTo) =>
+        val source = Source(iterationData)
+        replyTo ! ArchiveCommands.MediaFilesSource(source)
+        Behaviors.stopped
+
+    val contentActor = testKit.spawn(contentBehavior)
+    Get(s"/api/archive/statistics/metadata-validation/albums") ~> testRoute(contentActor) ~> check:
       status should be(StatusCodes.OK)
       val failures = responseAs[List[ArchiveModel.MetadataValidationFailure]]
       failures should contain theSameElementsAs expectedValidationFailures
