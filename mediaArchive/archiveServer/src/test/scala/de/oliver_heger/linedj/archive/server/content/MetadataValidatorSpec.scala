@@ -34,6 +34,9 @@ object MetadataValidatorSpec:
   /** The name of a test album. */
   private val AlbumName = "TestAlbum"
 
+  /** The name of a test artist. */
+  private val ArtistName = "TestArtist"
+
   /**
     * Creates a [[MediaMetadata]] object with all properties defined. Single
     * properties can be overridden to simulate missing data.
@@ -50,8 +53,8 @@ object MetadataValidatorSpec:
     * @return the resulting [[MediaMetadata]]
     */
   private def createMetadata(title: Option[String] = Some("TestTitle"),
-                             artist: Option[String] = Some("TestArtist"),
-                             album: Option[String] = Some("TestAlbum"),
+                             artist: Option[String] = Some(ArtistName),
+                             album: Option[String] = Some(AlbumName),
                              inceptionYear: Option[Int] = Some(2024),
                              trackNumber: Option[Int] = Some(8),
                              duration: Option[Int] = Some(345000),
@@ -208,4 +211,222 @@ class MetadataValidatorSpec(testSystem: ActorSystem) extends TestKit(testSystem)
         createFailure(MetadataError.NoArtist, missingArtist, medium1, "Album1"),
         createFailure(MetadataError.NoTitle, missingTitleAndDuration, medium2, "Album2"),
         createFailure(MetadataError.NoDuration, missingTitleAndDuration, medium2, "Album2")
+      )
+
+  "MetadataValidator.validateAlbumMetadata" should "return an empty list for a consistent album" in :
+    val album = ArchiveModel.AlbumInfo(id = "alb-1", albumName = AlbumName, artistId = "art-1")
+    val songs = List(
+      createMetadata(title = Some("t1"), checksum = "c1", trackNumber = Some(1), inceptionYear = Some(2024)),
+      createMetadata(title = Some("t2"), checksum = "c2", trackNumber = Some(2), inceptionYear = Some(2024))
+    )
+
+    MetadataValidator.validateAlbumMetadata(TestMediumID, album, songs) shouldBe empty
+
+  it should "report an inconsistent album name" in :
+    val album = ArchiveModel.AlbumInfo(id = "alb-1", albumName = AlbumName, artistId = "art-1")
+    val songs = List(
+      createMetadata(checksum = "c1", album = Some("Album A"), trackNumber = Some(1)),
+      createMetadata(checksum = "c2", album = Some("Album B"), trackNumber = Some(2))
+    )
+
+    MetadataValidator.validateAlbumMetadata(TestMediumID, album, songs) should contain only
+      ArchiveModel.MetadataValidationFailure(
+        itemID = "alb-1",
+        mediumID = TestMediumID,
+        name = AlbumName,
+        context = ArtistName,
+        error = MetadataError.InconsistentAlbum
+      )
+
+  it should "report missing file metadata" in :
+    val album = ArchiveModel.AlbumInfo(id = "alb-1", albumName = AlbumName, artistId = "art-1")
+    val songs = List(
+      createMetadata(checksum = "c1", trackNumber = Some(1)),
+      createMetadata(checksum = "c2", trackNumber = Some(2), title = None)
+    )
+
+    MetadataValidator.validateAlbumMetadata(TestMediumID, album, songs) should contain only
+      ArchiveModel.MetadataValidationFailure(
+        itemID = "alb-1",
+        mediumID = TestMediumID,
+        name = AlbumName,
+        context = ArtistName,
+        error = MetadataError.MissingFileMetadata
+      )
+
+  it should "report inconsistent track numbers" in :
+    val album = ArchiveModel.AlbumInfo(id = "alb-1", albumName = AlbumName, artistId = "art-1")
+    val songs = List(
+      createMetadata(checksum = "c1", trackNumber = Some(1)),
+      createMetadata(checksum = "c2", trackNumber = Some(2)),
+      createMetadata(checksum = "c3", trackNumber = Some(4))
+    )
+
+    MetadataValidator.validateAlbumMetadata(TestMediumID, album, songs) should contain only
+      ArchiveModel.MetadataValidationFailure(
+        itemID = "alb-1",
+        mediumID = TestMediumID,
+        name = AlbumName,
+        context = ArtistName,
+        error = MetadataError.InconsistentTrackNumber
+      )
+
+  it should "report a minimum track number not equal to 1" in :
+    val album = ArchiveModel.AlbumInfo(id = "alb-1", albumName = AlbumName, artistId = "art-1")
+    val songs = List(
+      createMetadata(checksum = "c1", trackNumber = Some(2)),
+      createMetadata(checksum = "c2", trackNumber = Some(3)),
+      createMetadata(checksum = "c3", trackNumber = Some(4))
+    )
+
+    MetadataValidator.validateAlbumMetadata(TestMediumID, album, songs) should contain only
+      ArchiveModel.MetadataValidationFailure(
+        itemID = "alb-1",
+        mediumID = TestMediumID,
+        name = AlbumName,
+        context = ArtistName,
+        error = MetadataError.MinimumTrackNumberNotOne
+      )
+
+  it should "report an inconsistent inception year" in :
+    val album = ArchiveModel.AlbumInfo(id = "alb-1", albumName = AlbumName, artistId = "art-1")
+    val songs = List(
+      createMetadata(checksum = "c1", trackNumber = Some(1), inceptionYear = Some(2023)),
+      createMetadata(checksum = "c2", trackNumber = Some(2), inceptionYear = Some(2024))
+    )
+
+    MetadataValidator.validateAlbumMetadata(TestMediumID, album, songs) should contain only
+      ArchiveModel.MetadataValidationFailure(
+        itemID = "alb-1",
+        mediumID = TestMediumID,
+        name = AlbumName,
+        context = ArtistName,
+        error = MetadataError.InconsistentInceptionYear
+      )
+
+  it should "report multiple album validation errors" in :
+    val album = ArchiveModel.AlbumInfo(id = "alb-1", albumName = AlbumName, artistId = "art-1")
+    val songs = List(
+      createMetadata(checksum = "c1", album = Some("A"), trackNumber = Some(2), inceptionYear = Some(2023)),
+      createMetadata(checksum = "c2", album = Some("B"), trackNumber = Some(4), inceptionYear = Some(2024), title = None)
+    )
+
+    MetadataValidator.validateAlbumMetadata(TestMediumID, album, songs) should contain theSameElementsAs List(
+      ArchiveModel.MetadataValidationFailure(
+        itemID = "alb-1",
+        mediumID = TestMediumID,
+        name = AlbumName,
+        context = ArtistName,
+        error = MetadataError.InconsistentAlbum
+      ),
+      ArchiveModel.MetadataValidationFailure(
+        itemID = "alb-1",
+        mediumID = TestMediumID,
+        name = AlbumName,
+        context = ArtistName,
+        error = MetadataError.MissingFileMetadata
+      ),
+      ArchiveModel.MetadataValidationFailure(
+        itemID = "alb-1",
+        mediumID = TestMediumID,
+        name = AlbumName,
+        context = ArtistName,
+        error = MetadataError.InconsistentTrackNumber
+      ),
+      ArchiveModel.MetadataValidationFailure(
+        itemID = "alb-1",
+        mediumID = TestMediumID,
+        name = AlbumName,
+        context = ArtistName,
+        error = MetadataError.MinimumTrackNumberNotOne
+      ),
+      ArchiveModel.MetadataValidationFailure(
+        itemID = "alb-1",
+        mediumID = TestMediumID,
+        name = AlbumName,
+        context = ArtistName,
+        error = MetadataError.InconsistentInceptionYear
+      )
+    )
+
+  it should "return an empty list for an album without songs" in :
+    val album = ArchiveModel.AlbumInfo(id = "alb-1", albumName = AlbumName, artistId = "art-1")
+
+    MetadataValidator.validateAlbumMetadata(TestMediumID, album, Nil) shouldBe empty
+
+  it should "return an empty list for an undefined album" in :
+    val album = ArchiveModel.AlbumInfo(id = "alb0", albumName = "", artistId = "art-1")
+    val songs = List(
+      createMetadata(checksum = "c1", album = None, trackNumber = Some(2), inceptionYear = Some(2023)),
+      createMetadata(checksum = "c2", album = None, trackNumber = Some(4), inceptionYear = Some(2024), title = None)
+    )
+
+    MetadataValidator.validateAlbumMetadata(TestMediumID, album, songs) shouldBe empty
+
+  it should "use an empty artist name if no artist information is available" in :
+    val album = ArchiveModel.AlbumInfo(id = "alb-1", albumName = AlbumName, artistId = "art-1")
+    val songs = List(
+      createMetadata(checksum = "c1", trackNumber = Some(1), inceptionYear = Some(2023), artist = None),
+      createMetadata(checksum = "c2", trackNumber = Some(2), inceptionYear = Some(2023), artist = None)
+    )
+
+    MetadataValidator.validateAlbumMetadata(TestMediumID, album, songs) should contain only
+      ArchiveModel.MetadataValidationFailure(
+        itemID = "alb-1",
+        mediumID = TestMediumID,
+        name = AlbumName,
+        context = "",
+        error = MetadataError.MissingFileMetadata
+      )
+
+  "MetadataValidator.validateAlbums" should "map a source of media files to album validation failures" in :
+    val medium1 = Checksums.MediumChecksum("medium-1")
+    val medium2 = Checksums.MediumChecksum("medium-2")
+    val album1 = ArchiveModel.AlbumInfo(id = "alb-1", albumName = "Album1", artistId = "art-1")
+    val album2 = ArchiveModel.AlbumInfo(id = "alb-2", albumName = "Album2", artistId = "art-2")
+    val album3 = ArchiveModel.AlbumInfo(id = "alb-3", albumName = "Album3", artistId = "art-3")
+
+    val items = List(
+      ArchiveCommands.MediaFileIterationItem(
+        mediumID = medium1,
+        album = album1,
+        songs = List(
+          createMetadata(checksum = "c1", trackNumber = Some(1), inceptionYear = Some(2024)),
+          createMetadata(checksum = "c2", trackNumber = Some(3), inceptionYear = Some(2024))
+        )
+      ),
+      ArchiveCommands.MediaFileIterationItem(
+        mediumID = medium1,
+        album = album2,
+        songs = List(
+          createMetadata(checksum = "c3", trackNumber = Some(1), inceptionYear = Some(2024)),
+          createMetadata(checksum = "c4", trackNumber = Some(2), inceptionYear = Some(2024))
+        )
+      ),
+      ArchiveCommands.MediaFileIterationItem(
+        mediumID = medium2,
+        album = album3,
+        songs = List(
+          createMetadata(checksum = "c5", trackNumber = Some(1), inceptionYear = Some(2021), artist = Some("A")),
+          createMetadata(checksum = "c6", trackNumber = Some(2), inceptionYear = Some(2022), artist = Some("A"))
+        )
+      )
+    )
+
+    MetadataValidator.validateAlbums(Source(items)).runWith(Sink.seq) map : result =>
+      result should contain theSameElementsInOrderAs List(
+        ArchiveModel.MetadataValidationFailure(
+          itemID = "alb-1",
+          mediumID = medium1,
+          name = "Album1",
+          context = ArtistName,
+          error = MetadataError.InconsistentTrackNumber
+        ),
+        ArchiveModel.MetadataValidationFailure(
+          itemID = "alb-3",
+          mediumID = medium2,
+          name = "Album3",
+          context = "A",
+          error = MetadataError.InconsistentInceptionYear
+        )
       )
