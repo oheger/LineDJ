@@ -70,10 +70,15 @@
             tooltipres="act_statistics_tip" mnemonicres="act_statistics_mnemo"
             taskBean="statisticsTask"/>
 
-  <!-- The action for showing metadata validation failures reported by the server. -->
+  <!-- The action for showing metadata validation failures for files reported by the server. -->
   <a:action name="metadataValidationFailuresAction" textres="act_valfail_text"
             tooltipres="act_valfail_tip" mnemonicres="act_valfail_mnemo"
             taskBean="metadataValidationFailuresTask"/>
+
+  <!-- The action for showing metadata validation failures for albums reported by the server. -->
+  <a:action name="albumValidationFailuresAction" textres="act_album_valfail_text"
+            tooltipres="act_album_valfail_tip" mnemonicres="act_album_valfail_mnemo"
+            taskBean="albumValidationFailuresTask"/>
 
   <!-- The main menu -->
   <a:menubar name="mainMenu">
@@ -92,6 +97,7 @@
     <a:menu textres="menu_statistics_text" mnemonicres="menu_statistics_mnemo">
       <a:menuitem actionName="serverStatisticsAction"/>
       <a:menuitem actionName="metadataValidationFailuresAction"/>
+      <a:menuitem actionName="albumValidationFailuresAction"/>
     </a:menu>
   </a:menubar>
 
@@ -409,7 +415,7 @@
     <di:setProperty property="commandBeanName" value="openStatisticsDialogCommand"/>
   </di:bean>
 
-  <!-- Command and task for the metadata validation failures dialog. -->
+  <!-- Commands and tasks for the metadata validation failures dialog. -->
   <di:bean name="openFileMetadataValidationFailuresDialogCommand"
            beanClassName="de.oliver_heger.linedj.apps.archive.browser.OpenValidationDialogCommand">
     <di:constructor>
@@ -431,5 +437,28 @@
   <di:bean name="metadataValidationFailuresTask"
            beanClassName="net.sf.jguiraffe.gui.app.CommandActionTask">
     <di:setProperty property="commandBeanName" value="openFileMetadataValidationFailuresDialogCommand"/>
+  </di:bean>
+
+  <di:bean name="openAlbumMetadataValidationFailuresDialogCommand"
+           beanClassName="de.oliver_heger.linedj.apps.archive.browser.OpenValidationDialogCommand">
+    <di:constructor>
+      <di:param value="classpath:metadata-validation-failures.jelly"/>
+      <di:param value="/api/archive/statistics/metadata-validation/albums" />
+      <di:param refName="refCurrentMedia" />
+      <di:param>
+        <f:localized resid="valfail_albums_title" />
+      </di:param>
+      <di:param>
+        <f:localized resid="valfail_tcol_album" />
+      </di:param>
+      <di:param>
+        <f:localized resid="valfail_tcol_artist" />
+      </di:param>
+    </di:constructor>
+  </di:bean>
+
+  <di:bean name="albumValidationFailuresTask"
+           beanClassName="net.sf.jguiraffe.gui.app.CommandActionTask">
+    <di:setProperty property="commandBeanName" value="openAlbumMetadataValidationFailuresDialogCommand"/>
   </di:bean>
 </j:jelly>

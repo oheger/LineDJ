@@ -76,3 +76,15 @@ class BrowserAppSpec extends AnyFlatSpec, Matchers, MockitoSugar, ApplicationTes
       "openFileMetadataValidationFailuresDialogCommand"
     )
     openCommand.endpoint should be("/api/archive/statistics/metadata-validation/files")
+
+  it should "define a bean to open the dialog with album validation failures" in:
+    val app = new BrowserApp with ApplicationSyncStartup with AppWithTestPlatform
+
+    app.initArchiveService(mock)
+    activateApp(app)
+
+    val openCommand = queryBean[OpenValidationDialogCommand](
+      app.getMainWindowBeanContext,
+      "openAlbumMetadataValidationFailuresDialogCommand"
+    )
+    openCommand.endpoint should be("/api/archive/statistics/metadata-validation/albums")
