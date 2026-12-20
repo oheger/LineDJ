@@ -205,11 +205,9 @@ lazy val LineDJ = (project in file("."))
   appShutdownOneForAll,
   appWindowHiding,
   archive,
-  archiveAdmin,
   archiveCommon,
   archiveHttp,
   archiveHttpStartup,
-  archiveLocalStartup,
   archiveLogin,
   archiveServer,
   archiveServerCloud,
@@ -575,25 +573,6 @@ lazy val archiveStartup = (project in file("mediaArchive/archiveStartup"))
   ).dependsOn(platform, archiveUnion)
 
 /**
-  * A project which is responsible for starting up the local media archive in
-  * an OSGi environment. If this bundle is deployed in a LineDJ platform, a
-  * local archive will be started which contributes its data to the configured
-  * union archive.
-  */
-lazy val archiveLocalStartup = (project in file("mediaArchive/archiveLocalStartup"))
-  .enablePlugins(SbtOsgi)
-  .settings(defaultSettings)
-  .settings(OSGi.osgiSettings)
-  .settings(
-    name := "linedj-archiveLocalStartup",
-    libraryDependencies ++= osgiDependencies,
-    libraryDependencies += configDependency,
-    OsgiKeys.privatePackage := Seq("de.oliver_heger.linedj.archivelocalstart.*"),
-    OsgiKeys.additionalHeaders :=
-      Map("Service-Component" -> "OSGI-INF/*.xml")
-  ).dependsOn(platform % "compile->compile;test->test", archive, archiveAdmin, archiveUnion)
-
-/**
   * A project which is responsible for starting up an HTTP media archive in
   * an OSGi environment. If this bundle is deployed in a LineDJ platform,
   * components will be started which read the content from an HTTP archive and
@@ -646,27 +625,6 @@ lazy val archiveLogin = (project in file("apps/archiveLogin"))
     shared % "compile->compile;test->test",
     platform % "compile->compile;test->test"
   )
-
-/**
-  * A project which implements an admin UI for the media archive.
-  */
-lazy val archiveAdmin = (project in file("mediaArchive/archiveAdmin"))
-  .enablePlugins(SbtOsgi)
-  .settings(defaultSettings)
-  .settings(OSGi.osgiSettings)
-  .settings(
-    name := "linedj-archiveAdmin",
-    libraryDependencies ++= jguiraffeDependencies,
-    libraryDependencies ++= osgiDependencies,
-    OsgiKeys.privatePackage := Seq("de.oliver_heger.linedj.archiveadmin.*"),
-    OsgiKeys.importPackage := Seq(
-      "de.oliver_heger.linedj.platform.mediaifc.service",
-      OSGi.ScalaImport,
-      "*"
-    ),
-    OsgiKeys.additionalHeaders :=
-      Map("Service-Component" -> "OSGI-INF/*.xml")
-  ).dependsOn(platform % "compile->compile;test->test", archive)
 
 /**
   * Project for the media browser client application. This application allows
