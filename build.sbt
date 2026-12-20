@@ -206,8 +206,6 @@ lazy val LineDJ = (project in file("."))
   appWindowHiding,
   archive,
   archiveCommon,
-  archiveHttp,
-  archiveHttpStartup,
   archiveLogin,
   archiveServer,
   archiveServerCloud,
@@ -372,29 +370,6 @@ lazy val cloudAccess = (project in file("mediaArchive/cloudAccess"))
     OsgiKeys.exportPackage := Seq("de.oliver_heger.linedj.archive.cloud.*"),
     OsgiKeys.privatePackage := Seq.empty
   ).dependsOn(shared % "compile->compile;test->test")
-
-/**
-  * The HTTP archive project. Via this project media files can be managed that
-  * are stored on a remote host that can be accessed via HTTP requests.
-  */
-lazy val archiveHttp = (project in file("mediaArchive/archiveHttp"))
-  .enablePlugins(SbtOsgi)
-  .settings(defaultSettings)
-  .settings(OSGi.osgiSettings)
-  .settings(
-    name := "linedj-archive-http",
-    libraryDependencies ++= logDependencies,
-    libraryDependencies += configDependency,
-    libraryDependencies ++= pekkoHttpDependencies,
-    libraryDependencies += ("com.github.oheger" %% "cloud-files-core" % VersionCloudFiles),
-    libraryDependencies += ("com.github.oheger" %% "cloud-files-crypt" % VersionCloudFiles),
-    libraryDependencies += ("com.github.oheger" %% "cloud-files-cryptalg-aes" % VersionCloudFiles),
-    libraryDependencies += ("org.apache.pekko" %% "pekko-actor-testkit-typed" % VersionPekko % Test),
-    OsgiKeys.exportPackage := Seq("de.oliver_heger.linedj.archivehttp",
-      "de.oliver_heger.linedj.archivehttp.config", "de.oliver_heger.linedj.archivehttp.temp",
-      "de.oliver_heger.linedj.archivehttp.io.*", "de.oliver_heger.linedj.archivehttp.http"),
-    OsgiKeys.privatePackage := Seq("de.oliver_heger.linedj.archivehttp.impl.*")
-  ).dependsOn(shared % "compile->compile;test->test", archiveCommon, id3Extract, cloudAccess)
 
 /**
   * The archive server model project. It exposes data model classes
@@ -571,34 +546,6 @@ lazy val archiveStartup = (project in file("mediaArchive/archiveStartup"))
     OsgiKeys.additionalHeaders :=
       Map("Service-Component" -> "OSGI-INF/*.xml")
   ).dependsOn(platform, archiveUnion)
-
-/**
-  * A project which is responsible for starting up an HTTP media archive in
-  * an OSGi environment. If this bundle is deployed in a LineDJ platform,
-  * components will be started which read the content from an HTTP archive and
-  * contributes this data to the configured union archive.
-  */
-lazy val archiveHttpStartup = (project in file("mediaArchive/archiveHttpStartup"))
-  .enablePlugins(SbtOsgi)
-  .settings(defaultSettings)
-  .settings(OSGi.osgiSettings)
-  .settings(
-    name := "linedj-archiveHttpStartup",
-    libraryDependencies ++= osgiDependencies,
-    libraryDependencies ++= jguiraffeDependencies,
-    libraryDependencies += ("com.github.oheger" %% "cloud-files-crypt" % VersionCloudFiles),
-    libraryDependencies += ("com.github.oheger" %% "cloud-files-cryptalg-aes" % VersionCloudFiles),
-    libraryDependencies += ("org.apache.pekko" %% "pekko-actor-testkit-typed" % VersionPekko % Test),
-    OsgiKeys.privatePackage := Seq("de.oliver_heger.linedj.archivehttpstart.app.*"),
-    OsgiKeys.exportPackage := Seq("de.oliver_heger.linedj.archivehttpstart.spi"),
-    OsgiKeys.additionalHeaders :=
-      Map("Service-Component" -> "OSGI-INF/*.xml")
-  ).dependsOn(
-  shared % "compile->compile;test->test",
-  platform % "compile->compile;test->test",
-  archiveHttp,
-  cloudAccess
-)
 
 /**
   * A project implementing an application that displays the status of cloud
