@@ -238,7 +238,6 @@ lazy val LineDJ = (project in file("."))
   playerServer,
   playerServerModel,
   playlistEditor,
-  playlistEditorNew,
   protocolOneDrive,
   protocolWebDav,
   radioPlayer,
@@ -626,36 +625,9 @@ lazy val archiveBrowser = (project in file("apps/archiveBrowser"))
 
 /**
   * Project for the playlist editor client application. This application
-  * allows creating a playlist from the media stored in the library.
-  */
-lazy val playlistEditor = (project in file("pleditor"))
-  .enablePlugins(SbtOsgi)
-  .settings(defaultSettings)
-  .settings(OSGi.osgiSettings)
-  .settings(
-    name := "linedj-pleditor",
-    libraryDependencies ++= jguiraffeDependencies,
-    libraryDependencies ++= osgiDependencies,
-    libraryDependencies ++= logDependencies,
-    OsgiKeys.privatePackage := Seq(
-      "de.oliver_heger.linedj.pleditor.ui.*"
-    ),
-    OsgiKeys.importPackage := Seq(
-      "de.oliver_heger.linedj.platform.bus",
-      "de.oliver_heger.linedj.platform.mediaifc.ext",
-      "de.oliver_heger.linedj.platform.audio.playlist.service",
-      OSGi.ScalaImport,
-      "*"
-    ),
-    OsgiKeys.additionalHeaders :=
-      Map("Service-Component" -> "OSGI-INF/*.xml")
-  ).dependsOn(shared % "compile->compile;test->test", platform % "compile->compile;test->test", audioPlatform, reorderSpi)
-
-/**
-  * Project for the new playlist editor client application. This application
   * allows creating a playlist from the media stored in the archive.
   */
-lazy val playlistEditorNew = (project in file("apps/pleditor"))
+lazy val playlistEditor = (project in file("apps/pleditor"))
   .enablePlugins(SbtOsgi)
   .settings(defaultSettings)
   .settings(OSGi.osgiSettings)
@@ -1335,7 +1307,7 @@ lazy val browserOsgiImage = (project in file("images/browser"))
     dependencyOverrides ++= asmOverrides
   ).dependsOn(appWindowHiding, log4jApiFragment, log4jConfFragment, mediaIfcDisabled, platform, reorderAlbum,
   reorderArtist, reorderMedium, reorderRandomAlbums, reorderRandomArtists, reorderRandomSongs, trayWindowList,
-    mp3PlaybackContextFactory, archiveLogin, archiveBrowser, playlistEditorNew)
+    mp3PlaybackContextFactory, archiveLogin, archiveBrowser, playlistEditor)
 
 /**
   * Project for the (local) audio player application.
@@ -1355,7 +1327,7 @@ lazy val playerOsgiImage = (project in file("images/player"))
     dependencyOverrides ++= asmOverrides
   ).dependsOn(appWindowHiding, log4jApiFragment, log4jConfFragment, mediaIfcDisabled, platform, reorderAlbum,
     reorderArtist, reorderMedium, reorderRandomAlbums, reorderRandomArtists, reorderRandomSongs, trayWindowList,
-    mp3PlaybackContextFactory, persistentPlaylistHandler, archiveLogin, archiveBrowser, playlistEditorNew,
+    mp3PlaybackContextFactory, persistentPlaylistHandler, archiveLogin, archiveBrowser, playlistEditor,
     audioPlayer)
 
 /**
