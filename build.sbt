@@ -1413,25 +1413,6 @@ lazy val log4jConfFragment = (project in file("logging/log4jConfFragment"))
 /* Projects for OSGi applications/images. */
 
 /**
-  * Project for the (local) archive application.
-  *
-  * This application starts a media archive populated from a local directory
-  * together with an admin app.
-  */
-lazy val archiveOsgiImage = (project in file("images/archive"))
-  .enablePlugins(OsgiImagePlugin)
-  .settings(defaultSettings*)
-  .settings(
-    name := "linedj-archive-osgiImage",
-    sourceImagePaths := Seq("base", "archive"),
-    excludedModules := OSGi.DefaultExcludedModules,
-    libraryDependencies ++= remotingDependencies,
-    libraryDependencies ++= osgiLogDependencies,
-    dependencyOverrides ++= asmOverrides
-  ).dependsOn(archiveUnion, archiveStartup, archiveLocalStartup, archiveAdmin, appShutdownOneForAll,
-  mediaIfcEmbedded, log4jApiFragment, log4jConfFragment)
-
-/**
   * Project for the browser application.
   *
   * This application contains the media browser and the playlist editor 
@@ -1471,28 +1452,6 @@ lazy val playerOsgiImage = (project in file("images/player"))
     reorderArtist, reorderMedium, reorderRandomAlbums, reorderRandomArtists, reorderRandomSongs, trayWindowList,
     mp3PlaybackContextFactory, persistentPlaylistHandler, archiveLogin, archiveBrowser, playlistEditorNew,
     audioPlayer)
-
-/**
-  * Project for the advanced audio player application.
-  *
-  * This application is similar to the plain audio player, but it is connected 
-  * to an HTTP archive.
-  */
-lazy val playerAdvancedOsgiImage = (project in file("images/player_advanced"))
-  .enablePlugins(OsgiImagePlugin)
-  .settings(defaultSettings*)
-  .settings(
-    name := "linedj-player-advanced-osgiImage",
-    sourceImagePaths := Seq("base", "player_advanced"),
-    excludedModules := OSGi.DefaultExcludedModules,
-    libraryDependencies ++= remotingDependencies,
-    libraryDependencies ++= osgiLogDependencies,
-    dependencyOverrides ++= asmOverrides
-  ).dependsOn(mediaBrowser, playlistEditor, audioPlayerUI, reorderAlbum, reorderArtist, reorderMedium,
-  reorderRandomAlbums, reorderRandomArtists, reorderRandomSongs, appWindowHiding,
-  trayWindowList, persistentPlaylistHandler, archiveUnion, archiveStartup, archiveHttp,
-  archiveHttpStartup, mediaIfcEmbedded, protocolWebDav, protocolOneDrive, mp3PlaybackContextFactory, log4jApiFragment,
-  log4jConfFragment)
 
 /**
   * Project for the radio application.
