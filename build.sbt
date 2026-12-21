@@ -215,7 +215,6 @@ lazy val LineDJ = (project in file("."))
   archiveServerModel,
   archiveStartup,
   archiveUnion,
-  audioPlatform,
   audioPlatformNew,
   audioPlayer,
   audioPlayerShell,
@@ -1020,29 +1019,6 @@ lazy val trayWindowList = (project in file("trayWindowList"))
     OsgiKeys.additionalHeaders :=
       Map("Service-Component" -> "OSGI-INF/*.xml")
   ).dependsOn(platform % "compile->compile;test->test", appWindowHiding)
-
-/**
-  * Project for the audio platform. This project provides basic services for
-  * playing audio files.
-  */
-lazy val audioPlatform = (project in file("audioPlatform"))
-  .enablePlugins(SbtOsgi)
-  .settings(defaultSettings)
-  .settings(OSGi.osgiSettings)
-  .settings(
-    name := "linedj-audio-platform",
-    libraryDependencies ++= osgiDependencies,
-    OsgiKeys.exportPackage := Seq(
-      "!de.oliver_heger.linedj.platform.audio.impl.*",
-      "de.oliver_heger.linedj.platform.audio.*"
-    ),
-    OsgiKeys.privatePackage := Seq(
-      "de.oliver_heger.linedj.platform.audio.impl.*"
-    ),
-    OsgiKeys.additionalHeaders :=
-      Map("Service-Component" -> "OSGI-INF/*.xml")
-  ).dependsOn(shared % "compile->compile;test->test", platform % "compile->compile;test->test", playerEngine,
-      playerEngineConfig)
 
 /**
   * Project for the new audio platform. This project provides basic services
