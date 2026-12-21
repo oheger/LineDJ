@@ -205,6 +205,7 @@ lazy val LineDJ = (project in file("."))
   appShutdownOneForAll,
   appWindowHiding,
   archive,
+  archiveBrowser,
   archiveCommon,
   archiveLogin,
   archiveServer,
@@ -223,7 +224,6 @@ lazy val LineDJ = (project in file("."))
   id3Extract,
   log4jApiFragment,
   log4jConfFragment,
-  mediaBrowser,
   mediaIfcActors,
   mediaIfcDisabled,
   mediaIfcEmbedded,
@@ -571,32 +571,6 @@ lazy val archiveLogin = (project in file("apps/archiveLogin"))
     shared % "compile->compile;test->test",
     platform % "compile->compile;test->test"
   )
-
-/**
-  * Project for the media browser client application. This application allows
-  * browsing through the media stored in the music library.
-  */
-lazy val mediaBrowser = (project in file("browser"))
-  .enablePlugins(SbtOsgi)
-  .settings(defaultSettings)
-  .settings(OSGi.osgiSettings)
-  .settings(
-    name := "linedj-browser",
-    libraryDependencies ++= jguiraffeDependencies,
-    libraryDependencies ++= osgiDependencies,
-    OsgiKeys.privatePackage := Seq(
-      "de.oliver_heger.linedj.browser.*"
-    ),
-    OsgiKeys.importPackage := Seq(
-      "de.oliver_heger.linedj.platform.bus",
-      "de.oliver_heger.linedj.platform.mediaifc.config",
-      "de.oliver_heger.linedj.platform.mediaifc.ext",
-      OSGi.ScalaImport,
-      "*"
-    ),
-    OsgiKeys.additionalHeaders :=
-      Map("Service-Component" -> "OSGI-INF/browserapp_component.xml")
-  ).dependsOn(shared % "compile->compile;test->test", platform % "compile->compile;test->test", audioPlatform)
 
 /**
   * Project for the archive browser application. This application allows 
