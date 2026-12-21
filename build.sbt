@@ -219,7 +219,6 @@ lazy val LineDJ = (project in file("."))
   audioPlatformNew,
   audioPlayer,
   audioPlayerShell,
-  audioPlayerUI,
   cloudAccess,
   id3Extract,
   log4jApiFragment,
@@ -1088,32 +1087,6 @@ lazy val persistentPlaylistHandler = (project in file("persistentPLHandler"))
     OsgiKeys.additionalHeaders :=
       Map("Service-Component" -> "OSGI-INF/*.xml")
   ).dependsOn(shared % "compile->compile;test->test", platform % "compile->compile;test->test", audioPlatform, audioPlatformNew)
-
-/**
-  * Project for the audio player UI. This project implements a UI for an
-  * audio player.
-  */
-lazy val audioPlayerUI = (project in file("audioPlayerUI"))
-  .enablePlugins(SbtOsgi)
-  .settings(defaultSettings)
-  .settings(OSGi.osgiSettings)
-  .settings(
-    name := "linedj-audio-player-ui",
-    libraryDependencies ++= jguiraffeDependencies,
-    libraryDependencies ++= osgiDependencies,
-    OsgiKeys.privatePackage := Seq(
-      "de.oliver_heger.linedj.player.ui.*"
-    ),
-    OsgiKeys.importPackage := Seq(
-      "de.oliver_heger.linedj.platform.bus",
-      "de.oliver_heger.linedj.platform.mediaifc.ext",
-      "de.oliver_heger.linedj.platform.audio.playlist.service",
-      OSGi.ScalaImport,
-      "*"
-    ),
-    OsgiKeys.additionalHeaders :=
-      Map("Service-Component" -> "OSGI-INF/*.xml")
-  ).dependsOn(platform % "compile->compile;test->test", audioPlatform)
 
 /**
   * Project for the new audio player UI. This project implements a UI for an
