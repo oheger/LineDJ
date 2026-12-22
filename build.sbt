@@ -222,10 +222,6 @@ lazy val LineDJ = (project in file("."))
   id3Extract,
   log4jApiFragment,
   log4jConfFragment,
-  mediaIfcActors,
-  mediaIfcDisabled,
-  mediaIfcEmbedded,
-  mediaIfcRemote,
   metadataExtract,
   mp3PlaybackContextFactory,
   persistentPlaylistHandler,
@@ -887,81 +883,6 @@ lazy val radioPlayer = (project in file("apps/radioPlayer"))
     playerServerModel, radioPlatform)
 
 /**
-  * Project for the remote media interface. This project establishes a
-  * connection to a media archive running on a remote host.
-  */
-lazy val mediaIfcActors = (project in file("mediaIfc/mediaIfcActors"))
-  .enablePlugins(SbtOsgi)
-  .settings(defaultSettings)
-  .settings(OSGi.osgiSettings)
-  .settings(
-    name := "linedj-actors-MediaIfc",
-    OsgiKeys.exportPackage := Seq(
-      "!de.oliver_heger.linedj.platform.mediaifc.actors.impl.*",
-      "de.oliver_heger.linedj.platform.mediaifc.actors.*"
-    ),
-    OsgiKeys.privatePackage := Seq(
-      "de.oliver_heger.linedj.platform.mediaifc.actors.impl.*"
-    )
-  ).dependsOn(platform)
-
-/**
-  * Project for the remote media interface. This project establishes a
-  * connection to a media archive running on a remote host.
-  */
-lazy val mediaIfcRemote = (project in file("mediaIfc/mediaIfcRemote"))
-  .enablePlugins(SbtOsgi)
-  .settings(defaultSettings)
-  .settings(OSGi.osgiSettings)
-  .settings(
-    name := "linedj-remote-MediaIfc",
-    libraryDependencies ++= osgiDependencies,
-    OsgiKeys.privatePackage := Seq(
-      "de.oliver_heger.linedj.platform.mediaifc.remote.*"
-    ),
-    OsgiKeys.additionalHeaders :=
-      Map("Service-Component" -> "OSGI-INF/*.xml")
-  ).dependsOn(mediaIfcActors)
-
-/**
-  * Project for the embedded media interface. This project accesses the
-  * media archive running on the same virtual machine.
-  */
-lazy val mediaIfcEmbedded = (project in file("mediaIfc/mediaIfcEmbedded"))
-  .enablePlugins(SbtOsgi)
-  .settings(defaultSettings)
-  .settings(OSGi.osgiSettings)
-  .settings(
-    name := "linedj-embedded-MediaIfc",
-    libraryDependencies ++= osgiDependencies,
-    OsgiKeys.privatePackage := Seq(
-      "de.oliver_heger.linedj.platform.mediaifc.embedded.*"
-    ),
-    OsgiKeys.additionalHeaders :=
-      Map("Service-Component" -> "OSGI-INF/*.xml")
-  ).dependsOn(mediaIfcActors)
-
-/**
-  * Project for the disabled media interface. This project provides an empty
-  * dummy implementation for the interface to the media archive. It can be
-  * used for applications that do not require a media archive.
-  */
-lazy val mediaIfcDisabled = (project in file("mediaIfc/mediaIfcDisabled"))
-  .enablePlugins(SbtOsgi)
-  .settings(defaultSettings)
-  .settings(OSGi.osgiSettings)
-  .settings(
-    name := "linedj-disabled-MediaIfc",
-    libraryDependencies ++= osgiDependencies,
-    libraryDependencies ++= logDependencies,
-    OsgiKeys.privatePackage := Seq(
-      "de.oliver_heger.linedj.platform.mediaifc.disabled.*"
-    ),
-    OsgiKeys.additionalHeaders :=
-      Map("Service-Component" -> "OSGI-INF/*.xml")
-  ).dependsOn(platform)
-
-/**
   * Project for the ''one for all'' shutdown handler. This project provides
   * shutdown handling that shuts down the platform when one of the
   * applications available is shutdown.
@@ -1227,7 +1148,7 @@ lazy val browserOsgiImage = (project in file("images/browser"))
     libraryDependencies ++= remotingDependencies,
     libraryDependencies ++= osgiLogDependencies,
     dependencyOverrides ++= asmOverrides
-  ).dependsOn(appWindowHiding, log4jApiFragment, log4jConfFragment, mediaIfcDisabled, platform, reorderAlbum,
+  ).dependsOn(appWindowHiding, log4jApiFragment, log4jConfFragment, platform, reorderAlbum,
   reorderArtist, reorderMedium, reorderRandomAlbums, reorderRandomArtists, reorderRandomSongs, trayWindowList,
     mp3PlaybackContextFactory, archiveLogin, archiveBrowser, playlistEditor)
 
@@ -1247,7 +1168,7 @@ lazy val playerOsgiImage = (project in file("images/player"))
     libraryDependencies ++= remotingDependencies,
     libraryDependencies ++= osgiLogDependencies,
     dependencyOverrides ++= asmOverrides
-  ).dependsOn(appWindowHiding, log4jApiFragment, log4jConfFragment, mediaIfcDisabled, platform, reorderAlbum,
+  ).dependsOn(appWindowHiding, log4jApiFragment, log4jConfFragment, platform, reorderAlbum,
     reorderArtist, reorderMedium, reorderRandomAlbums, reorderRandomArtists, reorderRandomSongs, trayWindowList,
     mp3PlaybackContextFactory, persistentPlaylistHandler, archiveLogin, archiveBrowser, playlistEditor,
     audioPlayer)
@@ -1266,4 +1187,4 @@ lazy val radioOsgiImage = (project in file("images/radio"))
     libraryDependencies ++= remotingDependencies,
     libraryDependencies ++= osgiLogDependencies,
     dependencyOverrides ++= asmOverrides
-  ).dependsOn(radioPlayer, radioPlatform, appShutdownOneForAll, mediaIfcDisabled, log4jApiFragment, log4jConfFragment)
+  ).dependsOn(radioPlayer, radioPlatform, appShutdownOneForAll, log4jApiFragment, log4jConfFragment)
