@@ -17,8 +17,6 @@
 package de.oliver_heger.linedj.platform.app
 
 import de.oliver_heger.linedj.platform.comm.MessageBus
-import de.oliver_heger.linedj.platform.mediaifc.MediaFacade
-import de.oliver_heger.linedj.platform.mediaifc.config.MediaIfcConfigData
 import de.oliver_heger.linedj.shared.actors.ActorFactory
 import net.sf.jguiraffe.gui.builder.window.WindowManager
 import org.apache.commons.configuration.Configuration
@@ -53,13 +51,6 @@ trait ClientApplicationContext:
   def actorFactory: ActorFactory
 
   /**
-    * Returns the facade for accessing the media archive.
-    *
-    * @return the ''MediaFacade''
-    */
-  def mediaFacade: MediaFacade
-
-  /**
     * Returns the (local) message bus.
     *
     * @return the local message bus
@@ -84,17 +75,6 @@ trait ClientApplicationContext:
     * @return the configuration of the management application
     */
   def managementConfiguration: Configuration
-
-  /**
-    * Returns an option with configuration data about the media archive
-    * interface. An object implementing ''MediaIfcConfigData'' can be
-    * registered in the OSGi registry and queried via this method. If an object
-    * exists, an application needing access to the media archive should offer
-    * an option to the user to display the configuration dialog.
-    *
-    * @return an option with configuration data for the media archive
-    */
-  def mediaIfcConfig: Option[MediaIfcConfigData]
 
   /**
     * Returns the platform configuration. This configuration contains global

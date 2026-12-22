@@ -17,23 +17,19 @@
 package de.oliver_heger.linedj.platform.app
 
 import de.oliver_heger.linedj.platform.MessageBusTestImpl
+import de.oliver_heger.linedj.platform.bus.UIBus
 import de.oliver_heger.linedj.platform.comm.ServiceDependencies.{RegisterService, ServiceDependency}
 import de.oliver_heger.linedj.platform.comm.{MessageBus, MessageBusListener}
-import de.oliver_heger.linedj.platform.mediaifc.config.MediaIfcConfigData
-import de.oliver_heger.linedj.platform.mediaifc.ext.{ArchiveAvailabilityExtension, AvailableMediaExtension, MetadataCache, StateListenerExtension}
 import de.oliver_heger.linedj.platform.mediaifc.{MediaFacade, MediaFacadeFactory}
-import de.oliver_heger.linedj.platform.startup.ConfigService
-import de.oliver_heger.linedj.shared.actors.ActorFactory
 import net.sf.jguiraffe.di.BeanContext
 import net.sf.jguiraffe.gui.app.ApplicationContext
 import net.sf.jguiraffe.gui.builder.window.WindowManager
 import org.apache.commons.configuration.{PropertiesConfiguration, XMLConfiguration}
-import org.apache.commons.configuration2.BaseHierarchicalConfiguration
-import org.apache.pekko.actor.{Actor, ActorSystem, Terminated}
+import org.apache.pekko.actor.{ActorSystem, Terminated}
 import org.mockito.ArgumentMatchers.any
+import org.mockito.Mockito
 import org.mockito.Mockito.*
 import org.mockito.invocation.InvocationOnMock
-import org.mockito.{ArgumentCaptor, Mockito}
 import org.osgi.framework.{Bundle, BundleContext}
 import org.osgi.service.component.ComponentContext
 import org.scalatest.BeforeAndAfterAll
@@ -44,7 +40,6 @@ import org.scalatestplus.mockito.MockitoSugar
 import java.io.File
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import scala.concurrent.Future
-import scala.concurrent.duration.*
 import scala.reflect.ClassTag
 
 object ClientManagementApplicationSpec:
@@ -96,14 +91,12 @@ class ClientManagementApplicationSpec extends AnyFlatSpec with Matchers with Bef
     *
     * @param app              the application
     * @param optCompCtx       an optional component context
-    * @param optFacadeFactory an optional media facade factory
     * @return the same application
     */
-  private def runApp(app: ClientManagementApplication, optCompCtx: Option[ComponentContext] =
-  None, optFacadeFactory: Option[MediaFacadeFactory] = None): ClientManagementApplication =
-    app.initMediaFacadeFactory(optFacadeFactory getOrElse createMediaFacadeFactoryMock())
-    val cctx = optCompCtx getOrElse createComponentContext()
-    app activate cctx
+  private def runApp(app: ClientManagementApplication, 
+                     optCompCtx: Option[ComponentContext] = None): ClientManagementApplication =
+    val cctx = optCompCtx.getOrElse(createComponentContext())
+    app.activate(cctx)
     app
 
   /**
@@ -132,7 +125,7 @@ class ClientManagementApplicationSpec extends AnyFlatSpec with Matchers with Bef
     appCtx
 
   /**
-    * Returns a map for use by ''createAppCtxWithBeans()'' that contains the
+    * Returns a map for use by _createAppCtxWithBeans()_ that contains the
     * specified bean for the message bus plus some additional standard beans
     * required by the application.
     *
@@ -170,47 +163,15 @@ class ClientManagementApplicationSpec extends AnyFlatSpec with Matchers with Bef
 
     app initActorSystem actorSystem
     app.actorFactory.actorSystem should be(actorSystem)
-
-  it should "create the media facade" in :
+  
+  it should "provide a bean for the message bus" in :
     val actorSystem = mock[ActorSystem]
-    val facade = mock[MediaFacade]
-    val factory = createMediaFacadeFactoryMock(Some(facade))
     val app = new ClientManagementApplicationTestImpl
-    app initActorSystem actorSystem
-    runApp(app, optFacadeFactory = Some(factory))
+    app.initActorSystem(actorSystem)
+    runApp(app)
 
-    val captActorFactory = ArgumentCaptor.forClass(classOf[ActorFactory])
-    val captMsgBus = ArgumentCaptor.forClass(classOf[MessageBus])
-    verify(factory).createMediaFacade(captActorFactory.capture(), captMsgBus.capture())
-    captActorFactory.getValue should be(app.actorFactory)
-    val beanMsgBus = queryBean[MessageBus](app, "LineDJ_messageBus")
-    captMsgBus.getValue should be(beanMsgBus)
-    app.mediaFacade should be(facade)
-    verify(facade).activate(true)
-
-  it should "return the message bus from the media facade" in :
-    val actorSystem = mock[ActorSystem]
-    val facade = mock[MediaFacade]
-    val factory = createMediaFacadeFactoryMock(Some(facade))
-    val bus = mock[MessageBus]
-    when(facade.bus).thenReturn(bus)
-    val app = new ClientManagementApplicationTestImpl
-    app initActorSystem actorSystem
-    runApp(app, optFacadeFactory = Some(factory))
-
-    app.messageBus should be(bus)
-
-  it should "configure the media facade" in :
-    val bus = mock[MessageBus]
-    val appCtx = createAppCtxWithBeans(messageBusBeanMap(bus))
-    val facade = mock[MediaFacade]
-    val factory = createMediaFacadeFactoryMock(Some(facade))
-    val app = new ClientManagementApplication
-    app initMediaFacadeFactory factory
-
-    app.createMediaFacade(appCtx) should be(facade)
-    verify(facade).initConfiguration(appCtx.getConfiguration)
-
+    app.messageBus shouldBe a[UIBus]
+  
   it should "register a message bus listener for shutdown handling" in :
     val actorSystem = mock[ActorSystem]
     val app = new ClientManagementAppWithMsgBus
@@ -237,91 +198,6 @@ class ClientManagementApplicationSpec extends AnyFlatSpec with Matchers with Bef
     app setExitHandler exitHandler
     listener.apply(shutdownMsg)
     verify(exitHandler, never()).run()
-
-  /**
-    * Helper method for retrieving a specific extension registered by the
-    * specified application.
-    *
-    * @param app    the application
-    * @param appCtx the application context
-    * @param facade the media facade
-    * @param t      the class tag for the extension class
-    * @tparam E the type of the extension
-    * @return the extension of this type
-    */
-  private def findExtension[E](app: ClientManagementApplication, appCtx: ApplicationContext,
-                               facade: MediaFacade)
-                              (implicit t: ClassTag[E]): E =
-    val extensions = app.createMediaIfcExtensions(appCtx, facade)
-    val ext = extensions.find(_.getClass == t.runtimeClass)
-    ext.get.asInstanceOf[E]
-
-  it should "create an extension for the media archive availability" in :
-    val facade = mock[MediaFacade]
-    val app = new ClientManagementApplication
-
-    findExtension[ArchiveAvailabilityExtension](app, createAppCtxWithBC(), facade)
-
-  it should "create an extension for state listeners of the media archive" in :
-    val facade = mock[MediaFacade]
-    val app = new ClientManagementApplication
-
-    val ext = findExtension[StateListenerExtension](app, createAppCtxWithBC(), facade)
-    ext.mediaFacade should be(facade)
-
-  it should "create an extension for available media of the media archive" in :
-    val facade = mock[MediaFacade]
-    val app = new ClientManagementApplication
-
-    val ext = findExtension[AvailableMediaExtension](app, createAppCtxWithBC(), facade)
-    ext.mediaFacade should be(facade)
-
-  it should "create an extension for the metadata cache" in :
-    val facade = mock[MediaFacade]
-    val appCtx = createAppCtxWithBC()
-    val CacheSize = 2222
-    val platformConfig = new BaseHierarchicalConfiguration
-    platformConfig.addProperty("media.cacheSize", CacheSize)
-    val configService = mock[ConfigService]
-    when(configService.config).thenReturn(platformConfig)
-    val app = new ClientManagementApplication
-    app.initPlatformConfig(configService)
-
-    val cacheExt = findExtension[MetadataCache](app, appCtx, facade)
-    cacheExt.mediaFacade should be(facade)
-    cacheExt.cacheSize should be(CacheSize)
-
-  it should "use a default size for the metadata cache" in :
-    val cacheExt = findExtension[MetadataCache](new ClientManagementApplication,
-      createAppCtxWithBC(), mock[MediaFacade])
-    cacheExt.cacheSize should be(ClientManagementApplication.DefaultMetadataCacheSize)
-
-  it should "register media archive extensions on the message bus" in :
-
-    def createListener(): MessageBusListener =
-      val listener = mock[MessageBusListener]
-      val receive = mock[Actor.Receive]
-      when(listener.receive).thenReturn(receive)
-      listener
-
-    val bus = mock[MessageBus]
-    val appCtx = createAppCtxWithBeans(messageBusBeanMap(bus))
-    val facade = mock[MediaFacade]
-    val extension1 = createListener()
-    val extension2 = createListener()
-    val app = new ClientManagementApplicationTestImpl:
-      override private[app] def createMediaIfcExtensions(_appCtx: ApplicationContext,
-                                                         facade: MediaFacade):
-      Iterable[MessageBusListener] =
-        _appCtx should be(appCtx)
-        List(extension1, extension2)
-    app initMediaFacadeFactory createMediaFacadeFactoryMock(Some(facade))
-
-    app.createMediaFacade(appCtx)
-    val inOrder = Mockito.inOrder(bus, facade)
-    inOrder.verify(bus).registerListener(extension1.receive)
-    inOrder.verify(bus).registerListener(extension2.receive)
-    inOrder.verify(facade).activate(true)
 
   it should "provide access to the shared window manager" in :
     val actorSystem = mock[ActorSystem]
@@ -375,54 +251,6 @@ class ClientManagementApplicationSpec extends AnyFlatSpec with Matchers with Bef
     val futTerm = Future.failed[Terminated](new RuntimeException("BOOM"))
     checkExitHandler(futTerm)
 
-  it should "return undefined configuration data per default" in :
-    val app = new ClientManagementApplicationTestImpl
-
-    app.mediaIfcConfig should be(None)
-
-  it should "track services of type MediaIfcConfigData" in :
-    val confData = mock[MediaIfcConfigData]
-    val app = new ClientManagementAppWithMsgBus
-
-    app setMediaIfcConfig confData
-    app.mediaIfcConfig should be(Some(confData))
-
-  it should "detect a removed config data service" in :
-    val confData = mock[MediaIfcConfigData]
-    val app = new ClientManagementAppWithMsgBus
-    app setMediaIfcConfig confData
-
-    app unsetMediaIfcConfig confData
-    app.mediaIfcConfig should be(None)
-
-  it should "send a notification for an updated media interface config" in :
-    val confData = mock[MediaIfcConfigData]
-    val app = new ClientManagementAppWithMsgBus
-
-    app setMediaIfcConfig confData
-    val msg = app.mockBus.expectMessageType[ClientManagementApplication.MediaIfcConfigUpdated]
-    msg.currentConfigData should be(Some(confData))
-
-  it should "send a notification for a removed media interface config" in :
-    val confData = mock[MediaIfcConfigData]
-    val app = new ClientManagementAppWithMsgBus
-    app setMediaIfcConfig confData
-    app.mockBus.expectMessageType[ClientManagementApplication.MediaIfcConfigUpdated]
-
-    app unsetMediaIfcConfig confData
-    val msg = app.mockBus.expectMessageType[ClientManagementApplication.MediaIfcConfigUpdated]
-    msg.currentConfigData should be(None)
-
-  it should "ignore an unrelated remove notification" in :
-    val confData = mock[MediaIfcConfigData]
-    val app = new ClientManagementAppWithMsgBus
-    app setMediaIfcConfig confData
-    app.mockBus.expectMessageType[ClientManagementApplication.MediaIfcConfigUpdated]
-
-    app unsetMediaIfcConfig mock[MediaIfcConfigData]
-    app.mediaIfcConfig should be(Some(confData))
-    app.mockBus.expectNoMessage(100.millis)
-
   it should "provide access to the management configuration" in :
     val app = runApp(new ClientManagementApplicationTestImpl)
 
@@ -444,22 +272,6 @@ class ClientManagementApplicationSpec extends AnyFlatSpec with Matchers with Bef
 
     val optRec = app.mockBus.findListenerForMessage(RegisterService(ServiceDependency("foo")))
     optRec shouldBe defined
-
-  it should "create a correct MediaFacadeActorsServiceWrapper" in :
-    val componentContext = createComponentContext()
-    val app = runApp(new ClientManagementAppWithMsgBus(), optCompCtx = Some(componentContext))
-
-    val facadeWrapper = app.createFacadeServiceWrapper()
-    facadeWrapper.clientAppContext should be(app)
-    facadeWrapper.bundleContext should be(componentContext.getBundleContext)
-
-  it should "activate the MediaFacadeActorsServiceWrapper" in :
-    val wrapper = mock[MediaFacadeActorsServiceWrapper]
-    val app = new ClientManagementAppWithMsgBus:
-      override private[app] def createFacadeServiceWrapper() = wrapper
-    runApp(app)
-
-    verify(wrapper).activate()
 
   it should "return an empty platform configuration if no config service is available" in :
     val app = new ClientManagementApplication
@@ -487,17 +299,7 @@ class ClientManagementApplicationSpec extends AnyFlatSpec with Matchers with Bef
     extends ClientManagementApplication:
     /** A mock for the window manager bean. */
     val mockWindowManager: WindowManager = mock[WindowManager]
-
-    /**
-      * @inheritdoc This implementation either calls the super method or (if
-      *             mocking is disabled) returns an empty collection.
-      */
-    override private[app] def createMediaIfcExtensions(appCtx: ApplicationContext,
-                                                       facade: MediaFacade):
-    Iterable[MessageBusListener] =
-      if mockExtensions then List.empty
-      else super.createMediaIfcExtensions(appCtx, facade)
-
+    
     override private[app] def extractWindowManager(appCtx: ApplicationContext): WindowManager = mockWindowManager
 
     /**

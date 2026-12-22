@@ -17,8 +17,6 @@
 package de.oliver_heger.linedj.platform.app
 
 import de.oliver_heger.linedj.platform.comm.MessageBus
-import de.oliver_heger.linedj.platform.mediaifc.MediaFacade
-import de.oliver_heger.linedj.platform.mediaifc.config.MediaIfcConfigData
 import de.oliver_heger.linedj.shared.actors.ActorFactory
 import net.sf.jguiraffe.gui.builder.window.{WindowManager, WindowManagerImpl}
 import org.apache.commons.configuration.{Configuration, PropertiesConfiguration}
@@ -53,9 +51,7 @@ class ClientApplicationContextImpl(override val managementConfiguration: Configu
                                    override val actorSystem: ActorSystem =
                                    ClientApplicationContextImpl.createMockActorSystem(),
                                    override val actorFactory: ActorFactory = mock[ActorFactory],
-                                   override val mediaFacade: MediaFacade = mock[MediaFacade],
                                    override val windowManager: WindowManager = new WindowManagerImpl,
-                                   override val mediaIfcConfig: Option[MediaIfcConfigData] = None,
                                    override val platformConfig: ImmutableHierarchicalConfiguration =
                                    new BaseHierarchicalConfiguration)
   extends ClientApplicationContext

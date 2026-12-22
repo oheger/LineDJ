@@ -30,13 +30,6 @@
 
   <reference interface="org.apache.pekko.actor.ActorSystem" name="actorSystem" bind="initActorSystem"/>
 
-  <reference interface="de.oliver_heger.linedj.platform.mediaifc.MediaFacadeFactory"
-             name="mediaFacadeFactory" bind="initMediaFacadeFactory"/>
-
-  <reference interface="de.oliver_heger.linedj.platform.mediaifc.config.MediaIfcConfigData"
-             name="mediaIfcConfig" policy="dynamic"
-             bind="setMediaIfcConfig" unbind="unsetMediaIfcConfig" cardinality="0..1"/>
-
   <reference interface="de.oliver_heger.linedj.platform.startup.ConfigService"
              name="configService"
              bind="initPlatformConfig"/>

@@ -231,7 +231,6 @@ class ClientApplication(val appName: String) extends Application with ClientCont
     addBeanDuringApplicationStartup(BeanExecutionContext, clientApplicationContext.actorSystem.dispatcher)
     addBeanDuringApplicationStartup(BeanActorFactory, clientApplicationContext.actorFactory)
     addBeanDuringApplicationStartup(BeanMessageBus, clientApplicationContext.messageBus)
-    addBeanDuringApplicationStartup(BeanMediaFacade, clientApplicationContext.mediaFacade)
     addBeanDuringApplicationStartup(BeanClientApplicationContext, clientApplicationContext)
 
     // needs to be added to the bean store with the highest priority

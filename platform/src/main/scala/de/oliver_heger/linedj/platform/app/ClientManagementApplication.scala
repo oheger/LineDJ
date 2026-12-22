@@ -16,10 +16,7 @@
 
 package de.oliver_heger.linedj.platform.app
 
-import de.oliver_heger.linedj.platform.comm.{MessageBus, MessageBusListener}
-import de.oliver_heger.linedj.platform.mediaifc.config.MediaIfcConfigData
-import de.oliver_heger.linedj.platform.mediaifc.ext.{ArchiveAvailabilityExtension, AvailableMediaExtension, MetadataCache, StateListenerExtension}
-import de.oliver_heger.linedj.platform.mediaifc.{MediaFacade, MediaFacadeFactory}
+import de.oliver_heger.linedj.platform.comm.MessageBus
 import de.oliver_heger.linedj.platform.startup.ConfigService
 import de.oliver_heger.linedj.shared.actors.ActorFactory
 import net.sf.jguiraffe.gui.app.{Application, ApplicationContext}
@@ -32,6 +29,7 @@ import org.osgi.framework.BundleContext
 import org.osgi.service.component.ComponentContext
 
 import java.util.concurrent.atomic.AtomicReference
+import scala.compiletime.uninitialized
 import scala.concurrent.ExecutionContext
 
 object ClientManagementApplication:
@@ -71,17 +69,6 @@ object ClientManagementApplication:
     * config service is available.
     */
   private val EmptyPlatformConfig: ImmutableHierarchicalConfiguration = new BaseHierarchicalConfiguration
-
-  /**
-    * A message published by [[ClientManagementApplication]] on the UI message
-    * bus when there is a change in the configuration of the interface to the
-    * media archive. The message contains the configuration available or
-    * ''None'' if no configuration service is registered.
-    *
-    * @param currentConfigData an option with the currently available config
-    *                          service
-    */
-  case class MediaIfcConfigUpdated(currentConfigData: Option[MediaIfcConfigData])
 
   /**
     * Creates an exit handler for shutting down this application in an OSGi
@@ -126,42 +113,13 @@ end ClientManagementApplication
   * this. It installs a message bus listener for the shutdown command, so that
   * a shutdown can be triggered externally.
   *
-  * Another task of this application is to establish a connection to the media
-  * archive. This is done by declaring a dependency to a
-  * [[de.oliver_heger.linedj.platform.mediaifc.MediaFacadeFactory]] service.
-  * From this service a new facade instance is created and made available via
-  * the [[ClientApplicationContext]]. It may be possible that access to the
-  * media archive requires configuration; in this case, the responsible bundle
-  * can register a service of type
-  * [[de.oliver_heger.linedj.platform.mediaifc.config.MediaIfcConfigData]]. This
-  * class monitors services of this type and sends notifications on the UI
-  * message bus when configuration data becomes available or unavailable.
-  *
-  * Via the OSGi runtime the communication between all involved application
-  * objects takes part in a loosely coupled way without direct interaction.
-  * To further support this programming model, some functionality is provided
-  * to represent message bus listener services as OSGi services. This is useful
-  * if modules depend on other modules that add such listener services. In this
-  * case, the bundles can use standard OSGi mechanisms to obtain service
-  * instances and receive notifications when they are available. For the same
-  * purpose, a
-  * [[de.oliver_heger.linedj.platform.mediaifc.MediaFacade.MediaFacadeActors]]
-  * service is registered when the actors implementing the media facade
-  * interface have been retrieved.
-  *
   * This application declares a dependency to the [[ConfigService]] which
   * manages the platform configuration. It then exposes the platform
   * configuration via the [[ClientApplicationContext]] interface.
-  */class ClientManagementApplication extends Application with ClientApplicationContext with ApplicationSyncStartup:
+  */
+class ClientManagementApplication extends Application with ClientApplicationContext with ApplicationSyncStartup:
 
-  import ClientManagementApplication._
-
-  /**
-    * Holds a reference to the current ''MediaIfcConfigData'' service. This
-    * field is accessed from the OSGi management thread; therefore, special
-    * care for its synchronization has to be taken.
-    */
-  private val refMediaIfcConfig = new AtomicReference[MediaIfcConfigData]
+  import ClientManagementApplication.*
 
   /**
     * Holds a reference to the platform configuration. This property is set
@@ -170,64 +128,35 @@ end ClientManagementApplication
   private val refPlatformConfig = new AtomicReference(EmptyPlatformConfig)
 
   /** Stores the central actor system. */
-  private var system: ActorSystem = _
+  private var system: ActorSystem = uninitialized
 
   /** The actor factory. */
-  private var factory: ActorFactory = _
-
-  /** The media facade factory. */
-  private var mediaFacadeFactory: MediaFacadeFactory = _
-
-  /** Stores the media facade. */
-  private var mediaFacadeField: MediaFacade = _
+  private var factory: ActorFactory = uninitialized
+  
+  /** Stores the message bus. */
+  private var messageBusField: MessageBus = uninitialized
 
   /** The shared window manager. */
-  private var beanWindowManager: WindowManager = _
+  private var beanWindowManager: WindowManager = uninitialized
 
   /**
     * Holds the bundle context. Note: There is no need to synchronize this
     * field. It is set in the OSGi management thread at startup; from there
     * the thread to create the application is started.
     */
-  private var bundleContext: BundleContext = _
+  private var bundleContext: BundleContext = uninitialized
 
   override def actorSystem: ActorSystem = system
 
-  override def mediaFacade: MediaFacade = mediaFacadeField
-
-  override def messageBus: MessageBus = mediaFacade.bus
+  override def messageBus: MessageBus = messageBusField
 
   override def actorFactory: ActorFactory = factory
 
   override def windowManager: WindowManager = beanWindowManager
 
-  override def mediaIfcConfig: Option[MediaIfcConfigData] = Option(refMediaIfcConfig.get())
-
   override def managementConfiguration: Configuration = getUserConfiguration
 
   override def platformConfig: ImmutableHierarchicalConfiguration = refPlatformConfig.get()
-
-  /**
-    * Sets a service reference of type ''MediaIfcConfigData''. This method is
-    * called by the SCR when such a service is detected.
-    *
-    * @param configData the ''MediaIfcConfigData'' service
-    */
-  def setMediaIfcConfig(configData: MediaIfcConfigData): Unit =
-    refMediaIfcConfig set configData
-    messageBus publish MediaIfcConfigUpdated(Some(configData))
-
-  /**
-    * Notifies this object that a ''MediaIfcConfigData'' service is no longer
-    * available. This method is called by the SCR when a service registration
-    * is removed from the OSGi registry. This method sends a corresponding
-    * update notification.
-    *
-    * @param configData the ''MediaIfcConfigData'' service that was removed
-    */
-  def unsetMediaIfcConfig(configData: MediaIfcConfigData): Unit =
-    if refMediaIfcConfig.compareAndSet(configData, null) then
-      messageBus publish MediaIfcConfigUpdated(None)
 
   /**
     * Initializes the central actor system. This method is called by the SCR.
@@ -250,16 +179,6 @@ end ClientManagementApplication
     */
   def initPlatformConfig(configService: ConfigService): Unit =
     refPlatformConfig.set(configService.config)
-
-  /**
-    * Initializes the ''MediaFacadeFactory'' service. This method is called by
-    * the SCR.
-    *
-    * @param factory the factory
-    */
-  def initMediaFacadeFactory(factory: MediaFacadeFactory): Unit =
-    log.info("MediaFacadeFactory was set.")
-    mediaFacadeFactory = factory
 
   /**
     * Activates this component and starts up the management application. This
@@ -285,48 +204,16 @@ end ClientManagementApplication
     startApplication(this, "management")
 
   /**
-    * @inheritdoc This implementation initializes some additional beans related
-    *             to remoting.
+    * @inheritdoc This implementation initializes some additional beans and
+    *             sets up shutdown handling.
     */
   override protected def createApplicationContext(): ApplicationContext =
     val appCtx = super.createApplicationContext()
     beanWindowManager = extractWindowManager(appCtx)
-    mediaFacadeField = createMediaFacade(appCtx)
+    messageBusField = appCtx.getBeanContext.getBean(BeanMessageBus).asInstanceOf[MessageBus]
     installOsgiServiceSupport()
     initShutdownHandling(messageBus)
     appCtx
-
-  /**
-    * Creates and configures the facade to the media archive.
-    *
-    * @param appCtx the application context
-    * @return the ''MediaFacade''
-    */
-  private[app] def createMediaFacade(appCtx: ApplicationContext): MediaFacade =
-    val bus = appCtx.getBeanContext.getBean(BeanMessageBus).asInstanceOf[MessageBus]
-    val facade = mediaFacadeFactory.createMediaFacade(actorFactory, bus)
-    facade initConfiguration appCtx.getConfiguration
-
-    createMediaIfcExtensions(appCtx, facade) foreach (ext => bus registerListener ext.receive)
-    facade activate true
-    facade
-
-  /**
-    * Returns a list of extensions for th
-    * e media archive interface that need to
-    * be registered at the message bus. The LineDJ platform offers a number of
-    * default extensions supporting extended use case when interacting with the
-    * media archive. These extensions are created here.
-    *
-    * @param appCtx the application context
-    * @param facade the ''MediaFacade''
-    * @return the extensions to be registered on the message bus
-    */
-  private[app] def createMediaIfcExtensions(appCtx: ApplicationContext, facade: MediaFacade):
-  Iterable[MessageBusListener] =
-    List(new ArchiveAvailabilityExtension, new StateListenerExtension(facade),
-      new AvailableMediaExtension(facade),
-      new MetadataCache(facade, platformConfig.getInt(PropMetadataCacheSize, DefaultMetadataCacheSize)))
 
   /**
     * Extracts the shared window manager from the application context. This
@@ -344,8 +231,7 @@ end ClientManagementApplication
     * service registration support for LineDJ services.
     */
   private[app] def installOsgiServiceSupport(): Unit =
-    messageBus registerListener createServiceDependenciesManager().receive
-    createFacadeServiceWrapper().activate()
+    messageBus.registerListener(createServiceDependenciesManager().receive)
 
   /**
     * Creates the helper object for doing OSGi service registrations for LineDJ
@@ -355,15 +241,6 @@ end ClientManagementApplication
     */
   private[app] def createServiceDependenciesManager(): ServiceDependenciesManager =
     new ServiceDependenciesManager(bundleContext)
-
-  /**
-    * Creates the helper object for registering the facade actors as OSGi
-    * service.
-    *
-    * @return the ''MediaFacadeActorsServiceWrapper''
-    */
-  private[app] def createFacadeServiceWrapper(): MediaFacadeActorsServiceWrapper =
-    new MediaFacadeActorsServiceWrapper(this, bundleContext)
 
   /**
     * Installs a message bus listener that reacts on a ''Shutdown'' command.

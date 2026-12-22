@@ -118,13 +118,7 @@ class ClientApplicationSpec extends AnyFlatSpec with Matchers with MockitoSugar 
 
     queryBean[MessageBus](app, ClientApplication.BeanMessageBus) should be(app.
       clientApplicationContext.messageBus)
-
-  it should "define a bean for the media facade" in :
-    val app = setUpApp()
-
-    queryBean[MediaFacade](app, ClientApplication.BeanMediaFacade) should be
-    app.clientApplicationContext.mediaFacade
-
+  
   it should "define a bean for the client application context" in :
     val app = setUpApp()
 
