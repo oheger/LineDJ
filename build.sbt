@@ -19,7 +19,6 @@ import com.github.sbt.osgi.OsgiKeys
 
 /** Definition of versions for production dependencies. */
 lazy val VersionASM = "9.10.1"
-lazy val VersionAeron = "1.46.8"
 lazy val VersionAries = "1.3.7"
 lazy val VersionBouncyCastle = "1.83"
 lazy val VersionCloudFiles = "0.10.1"
@@ -27,8 +26,6 @@ lazy val VersionCommonsBeanutils = "1.11.0"
 lazy val VersionCommonsCollections = "3.2.2"
 lazy val VersionCommonsConfig = "1.10"
 lazy val VersionCommonsConfig2 = "2.15.1"
-lazy val VersionJackson = "2.20.1"
-lazy val VersionJacksonAnnotations = "2.20"
 lazy val VersionJavaFX = "11.0.2"
 lazy val VersionJguiraffe = "1.5"
 lazy val VersionJLayer = "1.0.1.4"
@@ -96,9 +93,6 @@ lazy val pekkoDependencies = Seq(
   "org.apache.pekko" %% "pekko-actor-testkit-typed" % VersionPekko % Test,
   "org.apache.pekko" %% "pekko-stream" % VersionPekko,
   "org.apache.pekko" %% "pekko-slf4j" % VersionPekko,
-  "org.apache.pekko" %% "pekko-remote" % VersionPekko,
-  "org.apache.pekko" %% "pekko-serialization-jackson" % VersionPekko,
-  "com.fasterxml.jackson.core" % "jackson-annotations" % VersionJacksonAnnotations,
   "org.scala-lang" % "scala-reflect" % VersionScalaReflect,
   "at.yawk.lz4" % "lz4-java" % VersionLz4
 )
@@ -109,28 +103,6 @@ lazy val pekkoHttpDependencies = Seq(
   "org.apache.pekko" %% "pekko-http-spray-json" % VersionPekkoHttp,
   "org.apache.pekko" %% "pekko-stream-testkit" % VersionPekko % Test,
   "org.apache.pekko" %% "pekko-http-testkit" % VersionPekkoHttp % Test
-)
-
-/**
-  * Additional dependencies to drag in all the bundles to enable remote access
-  * to actors, including serialization.
-  */
-lazy val remotingDependencies = Seq(
-  "com.typesafe" %% "ssl-config-core" % VersionSslConfig,
-  "com.fasterxml.jackson.core" % "jackson-core" % VersionJackson,
-  "com.fasterxml.jackson.core" % "jackson-databind" % VersionJackson,
-  "com.fasterxml.jackson.dataformat" % "jackson-dataformat-cbor" % VersionJackson,
-  "com.fasterxml.jackson.datatype" % "jackson-datatype-jsr310" % VersionJackson,
-  "com.fasterxml.jackson.module" % "jackson-module-parameter-names" % VersionJackson,
-  "com.fasterxml.jackson.module" %% "jackson-module-scala" % VersionJackson,
-  "com.fasterxml.jackson.module" % "jackson-module-paranamer" % VersionJackson,
-  "io.aeron" % "aeron-client" % VersionAeron,
-  "io.aeron" % "aeron-driver" % VersionAeron,
-  "io.netty" % "netty-transport" % VersionNetty,
-  "io.netty" % "netty-handler" % VersionNetty,
-  "org.bouncycastle" % "bcprov-jdk18on" % VersionBouncyCastle,
-  "org.bouncycastle" % "bcutil-jdk18on" % VersionBouncyCastle,
-  "org.bouncycastle" % "bctls-jdk18on" % VersionBouncyCastle
 )
 
 lazy val testDependencies = Seq(
@@ -509,10 +481,8 @@ lazy val platformStartup = (project in file("platformStartup"))
     // need to import packages of pekko modules whose configuration has to be added
     OsgiKeys.importPackage := Seq(
       OSGi.ScalaImport,
-      "org.apache.pekko.remote",
       "org.apache.pekko.stream",
       "org.apache.pekko.http;resolution:=optional",
-      "org.apache.pekko.serialization.jackson",
       "*"
     ),
     OsgiKeys.exportPackage := Seq("de.oliver_heger.linedj.platform.startup"),
@@ -1125,7 +1095,6 @@ lazy val browserOsgiImage = (project in file("images/browser"))
     name := "linedj-browser-osgiImage",
     sourceImagePaths := Seq("base", "browser"),
     excludedModules := OSGi.DefaultExcludedModules,
-    libraryDependencies ++= remotingDependencies,
     libraryDependencies ++= osgiLogDependencies,
     dependencyOverrides ++= asmOverrides
   ).dependsOn(appWindowHiding, log4jApiFragment, log4jConfFragment, platform, reorderAlbum,
@@ -1145,7 +1114,6 @@ lazy val playerOsgiImage = (project in file("images/player"))
     name := "linedj-player-osgiImage",
     sourceImagePaths := Seq("base", "player"),
     excludedModules := OSGi.DefaultExcludedModules,
-    libraryDependencies ++= remotingDependencies,
     libraryDependencies ++= osgiLogDependencies,
     dependencyOverrides ++= asmOverrides
   ).dependsOn(appWindowHiding, log4jApiFragment, log4jConfFragment, platform, reorderAlbum,
@@ -1164,7 +1132,6 @@ lazy val radioOsgiImage = (project in file("images/radio"))
     name := "linedj-radio-osgiImage",
     sourceImagePaths := Seq("base", "radio"),
     excludedModules := OSGi.DefaultExcludedModules,
-    libraryDependencies ++= remotingDependencies,
     libraryDependencies ++= osgiLogDependencies,
     dependencyOverrides ++= asmOverrides
   ).dependsOn(radioPlayer, radioPlatform, appShutdownOneForAll, log4jApiFragment, log4jConfFragment)

@@ -16,7 +16,6 @@
 
 package de.oliver_heger.linedj.shared.archive.media
 
-import com.fasterxml.jackson.annotation.JsonIgnore
 import de.oliver_heger.linedj.shared.RemoteSerializable
 import org.apache.pekko.actor.ActorRef
 import org.apache.pekko.util.ByteString
@@ -73,7 +72,6 @@ case class AvailableMedia(mediaList: List[(MediumID, MediumInfo)]) extends Remot
     * A map allowing fast access to ''MediumInfo'' objects if the medium ID is
     * known.
     */
-  @JsonIgnore
   lazy val media: Map[MediumID, MediumInfo] = mediaList.toMap
 
   /**
