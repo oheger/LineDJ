@@ -20,7 +20,6 @@ import de.oliver_heger.linedj.platform.MessageBusTestImpl
 import de.oliver_heger.linedj.platform.bus.UIBus
 import de.oliver_heger.linedj.platform.comm.ServiceDependencies.{RegisterService, ServiceDependency}
 import de.oliver_heger.linedj.platform.comm.{MessageBus, MessageBusListener}
-import de.oliver_heger.linedj.platform.mediaifc.{MediaFacade, MediaFacadeFactory}
 import net.sf.jguiraffe.di.BeanContext
 import net.sf.jguiraffe.gui.app.ApplicationContext
 import net.sf.jguiraffe.gui.builder.window.WindowManager
@@ -134,22 +133,7 @@ class ClientManagementApplicationSpec extends AnyFlatSpec with Matchers with Bef
     */
   private def messageBusBeanMap(bus: MessageBus): Map[String, AnyRef] =
     Map("LineDJ_messageBus" -> bus)
-
-  /**
-    * Creates a mock media facade factory. If a facade is passed in, it is
-    * returned. Otherwise, a mock facade is created and returned by the
-    * factory.
-    *
-    * @param optFacade an optional facade to be returned
-    * @return the factory mock
-    */
-  private def createMediaFacadeFactoryMock(optFacade: Option[MediaFacade] = None):
-  MediaFacadeFactory =
-    val facade = optFacade getOrElse mock[MediaFacade]
-    val factory = mock[MediaFacadeFactory]
-    when(factory.createMediaFacade(any(), any())).thenReturn(facade)
-    factory
-
+  
   "A ClientManagementApplication" should "provide access to the actor system" in :
     val actorSystem = mock[ActorSystem]
     val app = new ClientManagementApplication

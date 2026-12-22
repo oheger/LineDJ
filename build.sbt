@@ -213,7 +213,6 @@ lazy val LineDJ = (project in file("."))
   archiveServerCloudModel,
   archiveServerLocal,
   archiveServerModel,
-  archiveStartup,
   archiveUnion,
   audioPlatformNew,
   audioPlayer,
@@ -520,25 +519,6 @@ lazy val platformStartup = (project in file("platformStartup"))
     OsgiKeys.privatePackage := Seq("de.oliver_heger.linedj.platform.startup.impl"),
     OsgiKeys.bundleActivator := Some("de.oliver_heger.linedj.platform.startup.impl.Activator")
   ).dependsOn(shared)
-
-/**
-  * A project which is responsible for starting up the media archive in an
-  * OSGi environment. (The archive project itself should be independent on
-  * OSGi; therefore, there is a separate project for the startup of the
-  * archive in OSGi.)
-  */
-lazy val archiveStartup = (project in file("mediaArchive/archiveStartup"))
-  .enablePlugins(SbtOsgi)
-  .settings(defaultSettings)
-  .settings(OSGi.osgiSettings)
-  .settings(
-    name := "linedj-archiveStartup",
-    libraryDependencies ++= osgiDependencies,
-    libraryDependencies += configDependency,
-    OsgiKeys.privatePackage := Seq("de.oliver_heger.linedj.archivestart.*"),
-    OsgiKeys.additionalHeaders :=
-      Map("Service-Component" -> "OSGI-INF/*.xml")
-  ).dependsOn(platform, archiveUnion)
 
 /**
   * A project implementing an application that displays the status of cloud

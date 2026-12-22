@@ -18,8 +18,6 @@ package de.oliver_heger.linedj.platform.app
 
 import de.oliver_heger.linedj.platform.bus.MessageBusRegistration
 import de.oliver_heger.linedj.platform.comm.MessageBus
-import de.oliver_heger.linedj.platform.mediaifc.MediaFacade
-import de.oliver_heger.linedj.platform.mediaifc.ext.ConsumerRegistrationProcessor
 import de.oliver_heger.linedj.shared.actors.ActorFactory
 import net.sf.jguiraffe.di.BeanContext
 import net.sf.jguiraffe.gui.app.{Application, ApplicationContext}
@@ -139,16 +137,16 @@ class ClientApplicationSpec extends AnyFlatSpec with Matchers with MockitoSugar 
   it should "initialize some special beans if they are present" in :
     val appContext = createApplicationContext()
     val beanContext = mock[BeanContext]
-    addBeans(beanContext,
-      Map(ClientApplication.BeanMessageBusRegistration -> mock[MessageBusRegistration],
-        ClientApplication.BeanConsumerRegistration -> mock[ConsumerRegistrationProcessor]))
+    addBeans(
+      beanContext,
+      Map(ClientApplication.BeanMessageBusRegistration -> mock[MessageBusRegistration])
+    )
     val app = createApp(mainWindowBeanContext = beanContext)
     app initClientContext new ClientApplicationContextImpl
     app setApplicationContext appContext
 
     app initGUI appContext
     verify(beanContext).getBean(ClientApplication.BeanMessageBusRegistration)
-    verify(beanContext).getBean(ClientApplication.BeanConsumerRegistration)
 
   it should "not initialize special beans that are not present" in :
     val appContext = createApplicationContext()
@@ -160,7 +158,6 @@ class ClientApplicationSpec extends AnyFlatSpec with Matchers with MockitoSugar 
 
     app initGUI appContext
     verify(beanContext, never()).getBean(ClientApplication.BeanMessageBusRegistration)
-    verify(beanContext, never()).getBean(ClientApplication.BeanConsumerRegistration)
 
   it should "support updating the title of its main window" in :
     val Title = "Changed Window Title"

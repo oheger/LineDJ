@@ -53,14 +53,6 @@ object ClientApplication:
   final val BeanMessageBusRegistration: String = BeanPrefix + "messageBusRegistration"
 
   /**
-    * The bean for the consumer registration (for extensions of the media
-    * archive interface). If a bean with this name is available in the bean
-    * context for the main window, it is requested and thus initialized
-    * automatically.
-    */
-  final val BeanConsumerRegistration: String = BeanPrefix + "consumerRegistration"
-
-  /**
     * The name of a blocking dispatcher in the actor system configuration.
     * Client applications can use this dispatcher for actors that do blocking
     * operations of any kind.
@@ -249,7 +241,6 @@ class ClientApplication(val appName: String) extends Application with ClientCont
     super.initGUI(appCtx)
     if getMainWindowBeanContext != null then
       initializeBeanIfPresent(BeanMessageBusRegistration)
-      initializeBeanIfPresent(BeanConsumerRegistration)
     optMainWindow foreach (_.addWindowListener(createWindowOpenedListener()))
 
     applicationManager registerApplication this
