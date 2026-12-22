@@ -31,14 +31,12 @@ lazy val VersionJguiraffe = "1.5"
 lazy val VersionJLayer = "1.0.1.4"
 lazy val VersionJLine = "3.30.6"
 lazy val VersionLog4j = "2.26.1"
-lazy val VersionLz4 = "1.10.2"
 lazy val VersionMp3Spi = "1.9.5.4"
 lazy val VersionNetty = "4.2.9.Final"
 lazy val VersionOsgi = "5.0.0"
-lazy val VersionPekko = "1.4.0"
-lazy val VersionPekkoHttp = "1.3.0"
+lazy val VersionPekko = "1.7.1"
+lazy val VersionPekkoHttp = "1.5.0"
 lazy val VersionScala3 = "3.3.8"
-lazy val VersionScalaReflect = "2.13.18"
 lazy val VersionScalaz = "7.3.9"
 lazy val VersionSprayJson = "1.3.6"
 lazy val VersionSslConfig = "0.7.1"
@@ -92,9 +90,7 @@ lazy val pekkoDependencies = Seq(
   "org.apache.pekko" %% "pekko-testkit" % VersionPekko % Test,
   "org.apache.pekko" %% "pekko-actor-testkit-typed" % VersionPekko % Test,
   "org.apache.pekko" %% "pekko-stream" % VersionPekko,
-  "org.apache.pekko" %% "pekko-slf4j" % VersionPekko,
-  "org.scala-lang" % "scala-reflect" % VersionScalaReflect,
-  "at.yawk.lz4" % "lz4-java" % VersionLz4
+  "org.apache.pekko" %% "pekko-slf4j" % VersionPekko
 )
 
 /** Dependencies required for using Pekko HTTP. */
