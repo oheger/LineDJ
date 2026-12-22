@@ -16,7 +16,6 @@
 
 package de.oliver_heger.linedj.shared.archive.media
 
-import de.oliver_heger.linedj.shared.RemoteSerializable
 import org.apache.pekko.actor.ActorRef
 import org.apache.pekko.util.ByteString
 
@@ -26,7 +25,7 @@ import org.apache.pekko.util.ByteString
   * order to find out about the audio data available. They can then decide
   * which audio sources are requested for playback.
   */
-case object GetAvailableMedia extends RemoteSerializable
+case object GetAvailableMedia
 
 /**
   * A message processed by ''MediaManagerActor'' telling it that a reader
@@ -39,7 +38,7 @@ case object GetAvailableMedia extends RemoteSerializable
   * @param reader the reader actor in question
   * @param fileID the ID of the media file which is subject of the operation
   */
-case class DownloadActorAlive(reader: ActorRef, fileID: MediaFileID) extends RemoteSerializable
+case class DownloadActorAlive(reader: ActorRef, fileID: MediaFileID)
 
 /**
   * A message processed by ''MediaManagerActor'' telling it to return a list
@@ -47,7 +46,7 @@ case class DownloadActorAlive(reader: ActorRef, fileID: MediaFileID) extends Rem
   *
   * @param mediumID the ID of the medium in question
   */
-case class GetMediumFiles(mediumID: MediumID) extends RemoteSerializable
+case class GetMediumFiles(mediumID: MediumID)
 
 /**
   * A message sent by ''MediaManagerActor'' which contains information about
@@ -67,7 +66,7 @@ case class GetMediumFiles(mediumID: MediumID) extends RemoteSerializable
   * @param mediaList a list with information about all media currently
   *                  available
   */
-case class AvailableMedia(mediaList: List[(MediumID, MediumInfo)]) extends RemoteSerializable:
+case class AvailableMedia(mediaList: List[(MediumID, MediumInfo)]):
   /**
     * A map allowing fast access to ''MediumInfo'' objects if the medium ID is
     * known.
@@ -118,7 +117,7 @@ case class MediumInfoAvailable(mediumInfo: MediumInfo)
   */
 case class MediumFiles(mediumID: MediumID,
                        fileIDs: Set[MediaFileID],
-                       existing: Boolean) extends RemoteSerializable
+                       existing: Boolean)
 
 /**
   * A message processed by ''MediaManagerActor'' which requests the download of
@@ -138,7 +137,7 @@ case class MediumFiles(mediumID: MediumID,
   * @param withMetaData flag whether media metadata contained in the file
   *                     should be read or skipped
   */
-case class MediumFileRequest(fileID: MediaFileID, withMetaData: Boolean) extends RemoteSerializable
+case class MediumFileRequest(fileID: MediaFileID, withMetaData: Boolean)
 
 /**
   * A message sent by ''MediaManagerActor'' as a response of a
@@ -156,7 +155,7 @@ case class MediumFileRequest(fileID: MediaFileID, withMetaData: Boolean) extends
   * @param length        the length of the file (in bytes)
   */
 case class MediumFileResponse(request: MediumFileRequest, contentReader: Option[ActorRef],
-                              length: Long) extends RemoteSerializable
+                              length: Long)
 
 /**
   * A request sent to an actor for downloading media data from the archive
@@ -168,7 +167,7 @@ case class MediumFileResponse(request: MediumFileRequest, contentReader: Option[
   *
   * @param size the size of data to be returned
   */
-case class DownloadData(size: Int) extends RemoteSerializable
+case class DownloadData(size: Int)
 
 /**
   * A message representing the result of a [[DownloadData]] message.
@@ -180,7 +179,7 @@ case class DownloadData(size: Int) extends RemoteSerializable
   *
   * @param data the data that has been requested
   */
-case class DownloadDataResult(data: ByteString) extends RemoteSerializable
+case class DownloadDataResult(data: ByteString)
 
 /**
   * A message indicating that a download is complete.
@@ -188,14 +187,14 @@ case class DownloadDataResult(data: ByteString) extends RemoteSerializable
   * This message is sent as response of a [[DownloadData]] request if no more
   * data is available.
   */
-case object DownloadComplete extends RemoteSerializable
+case object DownloadComplete
 
 /**
   * A message processed by ''MediaManagerActor'' telling it to scan all
   * configured root paths for media files. The paths are obtained from the
   * configuration passed to this actor as construction time.
   */
-case object ScanAllMedia extends RemoteSerializable
+case object ScanAllMedia
 
 
 /**
@@ -205,10 +204,10 @@ case object ScanAllMedia extends RemoteSerializable
   * This message is sent by the group manager actor when a media scan can be
   * executed.
   */
-case object StartMediaScan extends RemoteSerializable
+case object StartMediaScan
 
 /**
   * A message sent by ''MediaManagerActor'' as a notification when a media
   * scan is complete.
   */
-case object MediaScanCompleted extends RemoteSerializable
+case object MediaScanCompleted

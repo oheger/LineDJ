@@ -16,8 +16,6 @@
 
 package de.oliver_heger.linedj.shared.archive.metadata
 
-import de.oliver_heger.linedj.shared.RemoteSerializable
-
 object MediaMetadata:
   /**
     * Constant for an object with undefined metadata. This can be used if 
@@ -50,4 +48,4 @@ case class MediaMetadata(title: Option[String] = None,
                          duration: Option[Int] = None,
                          formatDescription: Option[String] = None,
                          size: Long,
-                         checksum: String) extends RemoteSerializable
+                         checksum: String)

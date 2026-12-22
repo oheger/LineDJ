@@ -16,8 +16,6 @@
 
 package de.oliver_heger.linedj.shared.archive.media
 
-import de.oliver_heger.linedj.shared.RemoteSerializable
-
 /**
   * A data class which uniquely identifies a media file.
   *
@@ -37,4 +35,3 @@ import de.oliver_heger.linedj.shared.RemoteSerializable
   *                 independent on a specific archive component
   */
 case class MediaFileID(mediumID: MediumID, uri: String, checksum: Option[String] = None)
-  extends RemoteSerializable

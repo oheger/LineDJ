@@ -16,7 +16,6 @@
 
 package de.oliver_heger.linedj.shared.archive.metadata
 
-import de.oliver_heger.linedj.shared.RemoteSerializable
 import de.oliver_heger.linedj.shared.archive.media.{MediaFileID, MediumID}
 import org.apache.pekko.actor.ActorRef
 
@@ -46,7 +45,7 @@ import org.apache.pekko.actor.ActorRef
   *                           response messages sent to this client
   */
 case class GetMetadata(mediumID: MediumID, registerAsListener: Boolean,
-                       registrationID: Int) extends RemoteSerializable
+                       registrationID: Int)
 
 /**
   * A message sent as payload in a response for a ''GetMetaData'' request.
@@ -64,7 +63,6 @@ case class GetMetadata(mediumID: MediumID, registerAsListener: Boolean,
   *                 data)
   */
 case class MetadataChunk(mediumID: MediumID, data: Map[String, MediaMetadata], complete: Boolean)
-  extends RemoteSerializable
 
 /**
   * A response message send for a ''GetMetaData'' request.
@@ -75,7 +73,7 @@ case class MetadataChunk(mediumID: MediumID, data: Map[String, MediaMetadata], c
   * @param chunk          the currently available metadata
   * @param registrationID the registration ID used by the client
   */
-case class MetadataResponse(chunk: MetadataChunk, registrationID: Int) extends RemoteSerializable
+case class MetadataResponse(chunk: MetadataChunk, registrationID: Int) 
 
 /**
   * A message sent as answer for a ''GetMetaData'' request if the specified
@@ -88,7 +86,7 @@ case class MetadataResponse(chunk: MetadataChunk, registrationID: Int) extends R
   *
   * @param mediumID the ID of the medium in question
   */
-case class UnknownMedium(mediumID: MediumID) extends RemoteSerializable
+case class UnknownMedium(mediumID: MediumID)
 
 /**
   * Tells the metadata manager actor to remove a listener for the specified
@@ -105,7 +103,7 @@ case class UnknownMedium(mediumID: MediumID) extends RemoteSerializable
   * @param mediumID the ID of the medium
   * @param listener the listener to be removed
   */
-case class RemoveMediumListener(mediumID: MediumID, listener: ActorRef) extends RemoteSerializable
+case class RemoveMediumListener(mediumID: MediumID, listener: ActorRef)
 
 /**
   * Tells the metadata manager actor to add a state listener actor.
@@ -122,7 +120,7 @@ case class RemoveMediumListener(mediumID: MediumID, listener: ActorRef) extends 
   *
   * @param listener the listener actor to be registered
   */
-case class AddMetadataStateListener(listener: ActorRef) extends RemoteSerializable
+case class AddMetadataStateListener(listener: ActorRef)
 
 /**
   * Tells the metadata manager actor to remove a state listener actor.
@@ -133,7 +131,7 @@ case class AddMetadataStateListener(listener: ActorRef) extends RemoteSerializab
   *
   * @param listener the state listener to be removed
   */
-case class RemoveMetadataStateListener(listener: ActorRef) extends RemoteSerializable
+case class RemoveMetadataStateListener(listener: ActorRef)
 
 /**
   * A message processed by the metadata manager actor as a request to return
@@ -142,7 +140,7 @@ case class RemoveMetadataStateListener(listener: ActorRef) extends RemoteSeriali
   * Such files are generated to make the metadata extracted from audio files
   * persistent. For each medium a metadata file is generated.
   */
-case object GetMetadataFileInfo extends RemoteSerializable
+case object GetMetadataFileInfo
 
 /**
   * A message sent by the metadata manager actor as response to a
@@ -170,7 +168,7 @@ case object GetMetadataFileInfo extends RemoteSerializable
   */
 case class MetadataFileInfo(metadataFiles: Map[MediumID, String],
                             unusedFiles: Set[String],
-                            optUpdateActor: Option[ActorRef]) extends RemoteSerializable
+                            optUpdateActor: Option[ActorRef])
 
 /**
   * A message processed by the metadata manager actor that causes persistent
@@ -184,7 +182,7 @@ case class MetadataFileInfo(metadataFiles: Map[MediumID, String],
   *
   * @param checksumSet a set with checksum values for the files to be removed
   */
-case class RemovePersistentMetadata(checksumSet: Set[String]) extends RemoteSerializable
+case class RemovePersistentMetadata(checksumSet: Set[String])
 
 
 /**
@@ -199,7 +197,7 @@ case class RemovePersistentMetadata(checksumSet: Set[String]) extends RemoteSeri
   *                          successfully removed
   */
 case class RemovePersistentMetadataResult(request: RemovePersistentMetadata,
-                                          successfulRemoved: Set[String]) extends RemoteSerializable
+                                          successfulRemoved: Set[String])
 
 /**
   * A message processed by the metadata manager actor that requests metadata
@@ -213,7 +211,7 @@ case class RemovePersistentMetadataResult(request: RemovePersistentMetadata,
   * @param files the files for which metadata is to be retrieved
   * @param seqNo a sequence number to detect outdated responses
   */
-case class GetFilesMetadata(files: Iterable[MediaFileID], seqNo: Int = 0) extends RemoteSerializable
+case class GetFilesMetadata(files: Iterable[MediaFileID], seqNo: Int = 0)
 
 /**
   * A message sent as response for a [[GetFilesMetadata]] request.
@@ -227,7 +225,7 @@ case class GetFilesMetadata(files: Iterable[MediaFileID], seqNo: Int = 0) extend
   * @param data    a list with metadata for the requested files
   */
 case class FilesMetadataResponse(request: GetFilesMetadata,
-                                 data: List[(MediaFileID, MediaMetadata)]) extends RemoteSerializable
+                                 data: List[(MediaFileID, MediaMetadata)])
 
 /**
   * A message processed by the metadata manager actor that requests statistics
@@ -235,7 +233,7 @@ case class FilesMetadataResponse(request: GetFilesMetadata,
   *
   * @param archiveComponentID the ID of the archive component
   */
-case class GetArchiveComponentStatistics(archiveComponentID: String) extends RemoteSerializable
+case class GetArchiveComponentStatistics(archiveComponentID: String)
 
 /**
   * A message sent as response of a [[GetArchiveComponentStatistics]] request.
@@ -254,12 +252,11 @@ case class ArchiveComponentStatistics(archiveComponentID: String,
                                       mediaCount: Int,
                                       songCount: Int,
                                       size: Long,
-                                      duration: Long) extends RemoteSerializable:
+                                      duration: Long):
   /**
     * Returns a flag whether this is a valid statistics instance. This function
     * can be used to check whether the archive component could be resolved.
     * Requests for non-existing archive components are answered with instances
-    * for which ''isValid'' yields '''false'''.
     *
     * @return a flag whether this is a valid instance
     */
