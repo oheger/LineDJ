@@ -3,66 +3,49 @@
 :toclevels: 3
 = LineDJ
 
-LineDJ is a platform that implements components which can be combined to create
-applications for audio playback and processing of audio metadata.
+LineDJ is a platform that implements components which can be combined to create applications for audio playback and processing of audio metadata.
 
 toc::[]
 
 == Background
+This is a hobby project. The applications and components provided here are fully functional, but they are not necessarily intended for production use. Also, the implemented use cases are rather specific to the author of the project.
 
-First of all, this is an experimental project to explore various technologies
-and how they collaborate to create modular, reactive UI applications.
-Technologies used here include:
+Another reason for this codebase is playing around with various technologies and to explore how they collaborate to create modular, reactive UI applications. Technologies used here include:
 
 * http://www.scala-lang.org/[Scala]
-* http://akka.io/[Akka] (after the switch of the license https://pekko.apache.org/[Apache Pekko])
+* https://pekko.apache.org/[Apache Pekko]
 * https://www.osgi.org/[OSGi]
 * https://openjfx.io/[JavaFX]
 
-The components implemented in these technologies come from the domain of audio
-playback. They offer functionality which is of personal interest for me, but
-can be useful in general to create applications dealing with audio files.
+The components implemented in these technologies come from the domain of audio playback. They offer functionality which is of personal interest for me, but can be useful in general to create applications dealing with audio files.
 
 == Functionality
+This repository contains modules that implement a platform for applications offering functionality in the domain of audio and Internet radio playback. Then there are some concrete applications (with a minimalistic UI) built on top of this platform. For most components, further information is available in form of `README` files in their folders.
 
-This repository contains multiple modules that implement single platform
-components. The top-level folders of the modules contain further README files
-with additional information for this specific component.
+Here are some (non-exhaustive) references to important components:
 
-Currently, the following components and applications are available:
-
-* link:./audioPlatform/README.md[Platform]
-* link:./mediaArchive/archiveAdmin/README.adoc[Archive Admin application]
-* link:./radioPlayer/README.adoc[Internet Radio Player application]
-* link:./audioPlayerUI/README.md[Audio player application]
+* link:./platform/README.adoc[Platform]: Provides basic functionality and an event-based programming interface for applications that deal with audio files.
+* link:./audioPlatformNew/README.adoc[Audio platform]: An extension of the _Platform_ module that provides an audio player component.
+* link:./radioPlatform/README.adoc[Radio platform]: A module providing an Internet radio player that can be controlled via commands sent on a message bus.
+* link:./playerServer/README.adoc[Player Server] is a server application providing Internet radio playback which can be controlled via a REST API.
+* Below the link:./mediaArchive[Media Archive] folder, there are components for creating an archive for media files. The components support the extraction of ID3 tags from MP3 files. There are also server applications that allow browsing and downloading media files via a REST API.
+* The link:./apps/[Apps] folder contains a number of applications for browsing media archives and audio playback. Refer to their specific `README` files for further information. These are OSGi applications with a graphical UI. Refer to link:./images/README.adoc[Images] for more information about such OSGi applications.
 
 == Building
-
-LineDJ uses [SBT](http://www.scala-sbt.org/) as its build tool. The project can
-be built by entering:
+LineDJ uses https://www.scala-sbt.org/[SBT] as its build tool. The whole project can be built by entering:
 
  sbt publishLocal
 
-in the top-level directory. This command produces the jars and OSGi bundles in
-the `target` sub folders of the module directories.
+in the top-level directory. This command produces the jars and OSGi bundles in the `target` sub folders of the module directories.
 
-As the applications in this repository make use of https://www.osgi.org/[OSGi],
-they require an OSGi framework for their execution and must be packaged in a
-special way. This is described in detail in the link:./images/README.adoc[OSGi
-images README].
+To actually run the server and OSGi applications, follow the instructions in the specific `README` files.
 
 == Where the name comes from
-
-I was working in a company where teams were organized into _lines_, named from
-the reporting lines in the orga chart. The offices of the line my team belonged
-to were located along a corridor. One guy used to play loud music and thus
-produced background sound for the whole corridor. I usually was happy with the
-music he played - he preferred Heavy Metal -, but came to the idea that it
-would be cool if everybody could somehow influence the type of music that was
-played; a kind of social audio platform. Implementing this idea is one of the
-goals of this project.
+I was working in a company where teams were organized into _lines_, named from the reporting lines in the orga chart. The offices of the line my team belonged
+to were located along a corridor. One guy used to play loud music and thus produced background sound for the whole corridor. I was usually happy with the
+music he played - he preferred Heavy Metal -, but came to the idea that it would be cool if everybody could somehow influence the type of music that was
+played; a kind of social audio platform. Implementing this idea is one of the goals of this project.
 
 == License
-
 This code is open source software licensed under the
-[Apache 2.0 License](http://www.apache.org/licenses/LICENSE-2.0.html).
+https://www.apache.org/licenses/LICENSE-2.0.txt[Apache 2.0 License].
