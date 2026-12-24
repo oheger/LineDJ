@@ -352,7 +352,7 @@ object RadioStreamPlaybackActor:
         }
         state.streamStart.map(_.source.radioSource)
 
-      val playbackStreamSource = Source.queue[PlaybackRadioSource](1, OverflowStrategy.dropHead)
+      val playbackStreamSource = Source.queue[PlaybackRadioSource](1)
       val playbackStreamSink = Sink.foreach[PlaylistSinkType] { streamResult =>
         context.self ! PlaylistStreamResultReceived(streamResult)
       }

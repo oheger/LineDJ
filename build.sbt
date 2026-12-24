@@ -20,8 +20,7 @@ import com.github.sbt.osgi.OsgiKeys
 /** Definition of versions for production dependencies. */
 lazy val VersionASM = "9.10.1"
 lazy val VersionAries = "1.3.7"
-lazy val VersionBouncyCastle = "1.83"
-lazy val VersionCloudFiles = "0.10.1"
+lazy val VersionCloudFiles = "0.11"
 lazy val VersionCommonsBeanutils = "1.11.0"
 lazy val VersionCommonsCollections = "3.2.2"
 lazy val VersionCommonsConfig = "1.10"
@@ -30,16 +29,15 @@ lazy val VersionJavaFX = "11.0.2"
 lazy val VersionJguiraffe = "1.5"
 lazy val VersionJLayer = "1.0.1.4"
 lazy val VersionJLine = "3.30.6"
+lazy val VersionJspecify = "1.0.1"
 lazy val VersionLog4j = "2.26.1"
 lazy val VersionMp3Spi = "1.9.5.4"
-lazy val VersionNetty = "4.2.9.Final"
 lazy val VersionOsgi = "5.0.0"
-lazy val VersionPekko = "1.7.1"
-lazy val VersionPekkoHttp = "1.5.0"
+lazy val VersionPekko = "2.0.0"
+lazy val VersionPekkoHttp = "2.0.1"
 lazy val VersionScala3 = "3.3.9"
 lazy val VersionScalaz = "7.3.9"
 lazy val VersionSprayJson = "1.3.6"
-lazy val VersionSslConfig = "0.7.1"
 lazy val VersionTritonus = "0.3.7.4"
 
 /** Test dependencies. */
@@ -90,7 +88,8 @@ lazy val pekkoDependencies = Seq(
   "org.apache.pekko" %% "pekko-testkit" % VersionPekko % Test,
   "org.apache.pekko" %% "pekko-actor-testkit-typed" % VersionPekko % Test,
   "org.apache.pekko" %% "pekko-stream" % VersionPekko,
-  "org.apache.pekko" %% "pekko-slf4j" % VersionPekko
+  "org.apache.pekko" %% "pekko-slf4j" % VersionPekko,
+  "org.jspecify" % "jspecify" % VersionJspecify
 )
 
 /** Dependencies required for using Pekko HTTP. */

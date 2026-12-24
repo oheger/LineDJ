@@ -29,13 +29,11 @@ object OSGi {
     * been created that are deployed instead of these artifacts.
     */
   final val DefaultExcludedModules: Seq[OsgiImagePlugin.ModuleDesc] = Seq(
-    module(name = "jackson-module-scala_3"),
     module(name = "jguiraffe-java-fx"),
     module(organization = "org.osgi"),
     module(organization = "org.parboiled"),
     module(name = "scala-library"),
-    module(name = "scala-reflect"),
-    module(name = "ssl-config-core_3")
+    module(name = "scala-reflect")
   )
 
   /**

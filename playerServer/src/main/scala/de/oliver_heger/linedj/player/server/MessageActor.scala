@@ -26,8 +26,8 @@ import org.apache.pekko.actor.typed.scaladsl.adapter.*
 import org.apache.pekko.actor.typed.scaladsl.{ActorContext, Behaviors}
 import org.apache.pekko.actor.typed.{ActorRef, ActorSystem, Behavior}
 import org.apache.pekko.http.scaladsl.model.ws.{Message, TextMessage}
-import org.apache.pekko.stream.OverflowStrategy
-import org.apache.pekko.stream.scaladsl.{Flow, Keep, Sink, Source, SourceQueueWithComplete}
+import org.apache.pekko.stream.BoundedSourceQueue
+import org.apache.pekko.stream.scaladsl.{Flow, Keep, Sink, Source}
 import org.apache.pekko.util.Timeout
 import spray.json.*
 
@@ -217,11 +217,10 @@ object MessageActor extends RadioModel.RadioJsonSupport:
     * @param context the actor context
     * @return the flow and the queue for sending messages
     */
-  private def createFlow(context: ActorContext[MessageActorCommand]): (Flow[Message, Message, Any], SourceQueueWithComplete[RadioModel.RadioMessage]) =
+  private def createFlow(context: ActorContext[MessageActorCommand]): (Flow[Message, Message, Any], BoundedSourceQueue[RadioModel.RadioMessage]) =
     implicit val classicActorSystem: classic.ActorSystem = context.system.classicSystem
     val sink = Sink.ignore
-    val messageSource = Source.queue[RadioModel.RadioMessage](bufferSize = 16,
-      overflowStrategy = OverflowStrategy.dropTail)
+    val messageSource = Source.queue[RadioModel.RadioMessage](16)
     val (queue, publisher) = messageSource.map(toWebSocketMessage)
       .toMat(Sink.asPublisher(fanout = false))(Keep.both).run()
     val flow = Flow.fromSinkAndSource(sink, Source.fromPublisher(publisher))

@@ -24,8 +24,8 @@ import org.apache.pekko.http.scaladsl.model.{StatusCodes, Uri}
 import org.apache.pekko.http.scaladsl.model.ws.{Message, TextMessage}
 import org.apache.pekko.http.scaladsl.server.Directives.*
 import org.apache.pekko.http.scaladsl.server.Route
-import org.apache.pekko.stream.OverflowStrategy
-import org.apache.pekko.stream.scaladsl.{Flow, Keep, Sink, Source, SourceQueueWithComplete}
+import org.apache.pekko.stream.BoundedSourceQueue
+import org.apache.pekko.stream.scaladsl.{Flow, Keep, Sink, Source}
 import org.apache.pekko.testkit.TestKit
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpecLike
@@ -109,7 +109,7 @@ class PekkoConnectionFactorySpec(testSystem: ActorSystem) extends TestKit(testSy
     */
   private class ServerTestHelper(respondWithNotFound: Boolean = false):
     /** A promise for the queue used to send messages to the client. */
-    private val queuePromise = Promise[SourceQueueWithComplete[Message]]()
+    private val queuePromise = Promise[BoundedSourceQueue[Message]]()
 
     /** A promise that is completed when the connection is closed. */
     private val connectionClosed = Promise[Unit]()
@@ -128,7 +128,7 @@ class PekkoConnectionFactorySpec(testSystem: ActorSystem) extends TestKit(testSy
     val uri: Uri = Uri(s"ws://127.0.0.1:${binding.localAddress.getPort}/api/radio/events")
 
     /** The queue used to send messages to the connected client. */
-    private lazy val messageQueue: SourceQueueWithComplete[Message] =
+    private lazy val messageQueue: BoundedSourceQueue[Message] =
       Await.result(queuePromise.future, ServerTimeout)
 
     /**
@@ -151,7 +151,7 @@ class PekkoConnectionFactorySpec(testSystem: ActorSystem) extends TestKit(testSy
       * @param json the text to send
       */
     def sendRawMessage(json: String): Unit =
-      Await.result(messageQueue.offer(TextMessage(json)), ServerTimeout)
+      messageQueue.offer(TextMessage(json))
 
     /**
       * Waits until the connection to the client has been closed.
@@ -173,7 +173,7 @@ class PekkoConnectionFactorySpec(testSystem: ActorSystem) extends TestKit(testSy
       */
     private def createWebSocketFlow(): Flow[Message, Message, Any] =
       val sink = Sink.onComplete[Message](_ => connectionClosed.trySuccess(()))
-      val source = Source.queue[Message](16, OverflowStrategy.fail)
+      val source = Source.queue[Message](16)
       Flow.fromSinkAndSourceMat(sink, source)(Keep.right)
         .mapMaterializedValue: queue =>
           queuePromise.trySuccess(queue)
