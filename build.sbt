@@ -18,8 +18,8 @@ import OsgiImagePlugin.autoImport.*
 import com.github.sbt.osgi.OsgiKeys
 
 /** Definition of versions for production dependencies. */
-lazy val VersionASM = "9.10.1"
-lazy val VersionAries = "1.3.7"
+lazy val VersionASM = "9.11.1"
+lazy val VersionAries = "1.3.8"
 lazy val VersionCloudFiles = "0.11"
 lazy val VersionCommonsBeanutils = "1.11.0"
 lazy val VersionCommonsCollections = "3.2.2"
@@ -41,10 +41,10 @@ lazy val VersionSprayJson = "1.3.6"
 lazy val VersionTritonus = "0.3.7.4"
 
 /** Test dependencies. */
-lazy val VersionByteBuddy = "1.18.10"
+lazy val VersionByteBuddy = "1.18.17"
 lazy val VersionDisruptor = "4.0.0"
 lazy val VersionScalaTest = "3.2.20"
-lazy val VersionScalaTestMockito = "3.2.19.0"
+lazy val VersionScalaTestMockito = "3.2.20.0"
 
 ThisBuild / scalacOptions ++= scala3Options
 ThisBuild / scalacOptions ~= { _.distinct }
@@ -102,7 +102,7 @@ lazy val pekkoHttpDependencies = Seq(
 
 lazy val testDependencies = Seq(
   "org.scalatest" %% "scalatest" % VersionScalaTest % Test,
-  "org.scalatestplus" %% "mockito-5-12" % VersionScalaTestMockito % Test,
+  "org.scalatestplus" %% "mockito-5-23" % VersionScalaTestMockito % Test,
   "net.bytebuddy" % "byte-buddy" % VersionByteBuddy % Test,
   "net.bytebuddy" % "byte-buddy-agent" % VersionByteBuddy % Test,
 )
